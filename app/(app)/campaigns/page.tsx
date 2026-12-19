@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useAccount } from "@/components/Shell";
 import { useApi, btn, errc } from "@/lib/api";
-import CampaignTable from "@/components/CampaignTable";
+import CampaignCards from "@/components/CampaignCards";
 export default function Campaigns() {
   const { account, currency } = useAccount();
   const { data, error, loading } = useApi(account ? `/api/meta/overview?account=${account}` : null);
@@ -14,7 +14,7 @@ export default function Campaigns() {
       </div>
       {error && <p className={errc}>{error}</p>}
       {loading && <p className="text-sm text-slate-500">Loading campaigns...</p>}
-      <CampaignTable rows={data?.campaigns || []} currency={currency} />
+      <CampaignCards rows={data?.campaigns || []} currency={currency} />
     </>
   );
 }

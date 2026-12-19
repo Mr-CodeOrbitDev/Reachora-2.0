@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useAccount } from "@/components/Shell";
-import CampaignTable from "@/components/CampaignTable";
+import CampaignCards from "@/components/CampaignCards";
 import { money } from "@/lib/meta";
 import SpendChart from "@/components/SpendChart";
 
@@ -19,10 +19,8 @@ export default function Dashboard() {
       .finally(() => setLoading(false));
   }, [account]);
 
-  const t = d?.totals || { budget: 0, spent: 0, remaining: 0, impressions: 0, clicks: 0, reach: 0 };
+  const t = d?.totals || { budget: 0, spent: 0, remaining: 0 };
   const pct = t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0;
-  const ctr = t.impressions ? (t.clicks / t.impressions) * 100 : 0;
-  const cpc = t.clicks ? t.spent / t.clicks : 0;
   const top = [...(d?.campaigns || [])].sort((a: any, b: any) => b.spent - a.spent).slice(0, 5);
 
   return (
@@ -42,18 +40,12 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[["Reach", t.reach.toLocaleString()], ["Impressions", t.impressions.toLocaleString()], ["Clicks", t.clicks.toLocaleString()], ["CTR", `${ctr.toFixed(2)}%`], ["Avg. CPC", money(cpc, currency)], ["Campaigns", String(d?.campaigns?.length || 0)]].map(([k, v]) => (
-          <div key={k} className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">{k}</p><p className="mt-1 text-lg font-semibold">{v}</p></div>
-        ))}
-      </section>
-
       <SpendChart account={account} currency={currency} />
 
       <section className="space-y-3">
         <div className="flex items-center justify-between"><h2 className="font-semibold">Top campaigns by spend</h2><a href="/campaigns" className="text-sm font-medium text-azure">Create campaign</a></div>
-        <CampaignTable rows={top} currency={currency} />
-        <p className="text-xs text-slate-500">Budget counts campaigns with a campaign-level budget. Daily budgets are multiplied by the days since the campaign started.</p>
+        <CampaignCards rows={top} currency={currency} />
+        <p className="text-xs text-slate-500">Total budget = daily budget x the number of days the campaign is scheduled (or the lifetime budget). If no end date is set, days since the start are counted.</p>
       </section>
     </>
   );
