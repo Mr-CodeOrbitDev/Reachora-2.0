@@ -1,36 +1,80 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useAccount } from "@/components/Shell";
-import { useApi, card, inp } from "@/lib/api";
+import { useApi } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-const PREFS = [["ad_status", "Email me when an ad is approved or rejected"], ["low_balance", "Alert me when my balance is low"], ["weekly", "Send a weekly performance summary"]];
+import { Field, Icon, PageHead, Segmented, Switch } from "@/components/ui";
+
 export default function Settings() {
-  const { accounts } = useAccount();
+  const { accounts, account } = useAccount();
   const { t, lang, setLang, rate, setRate } = useI18n();
   const me = useApi("/api/meta/me");
   const pages = useApi("/api/meta/pages");
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
   useEffect(() => { try { setPrefs(JSON.parse(localStorage.getItem("reachora_prefs") || "{}")); } catch {} }, []);
-  const flip = (k: string) => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); localStorage.setItem("reachora_prefs", JSON.stringify(n)); };
+  const flip = (k: string) => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); try { localStorage.setItem("reachora_prefs", JSON.stringify(n)); } catch {} };
+  const pageList: any[] = pages.data?.data || [];
+  const name: string = me.data?.name || "";
   return (
     <>
-      <div><h1 className="text-2xl font-bold">Settings</h1><p className="text-sm text-slate-500">Your connection, ad accounts and preferences.</p></div>
-      <section className={card + " space-y-1"}><h2 className="font-semibold">Profile</h2>
-        <p className="text-sm">{me.data?.name || "Not connected"}</p><p className="text-sm text-slate-500">{me.data?.email || ""}</p>
-        <div className="flex gap-4 pt-2 text-sm font-medium"><a href="/api/auth/meta/login" className="text-azure">Reconnect Meta</a><a href="/api/auth/logout" className="text-red-600">Log out</a></div></section>
-      <section className={card + " space-y-3"}><h2 className="font-semibold">{t("s.lang")}</h2>
-        <div className="flex gap-2">{(["en", "bn"] as const).map((l) => <button key={l} onClick={() => setLang(l)} className={`rounded-lg border px-4 py-2 text-sm font-medium ${lang === l ? "bg-azure text-white" : "bg-white"}`}>{l === "en" ? "English" : "বাংলা"}</button>)}</div>
-        <label className="block space-y-1 text-sm"><span className="font-medium">{t("s.rate")}</span><input type="number" min="1" className={inp} value={rate} onChange={(e) => setRate(Number(e.target.value))} /></label></section>
-      <section className={card + " space-y-2"}><h2 className="font-semibold">Ad accounts</h2>
-        {accounts.length === 0 && <p className="text-sm text-slate-500">No ad accounts found.</p>}
-        {accounts.map((a) => <div key={a.id} className="flex justify-between border-b pb-2 text-sm last:border-0"><span className="font-medium">{a.name}</span><span className="text-slate-500">{a.id} · {a.currency}</span></div>)}</section>
-      <section className={card + " space-y-2"}><h2 className="font-semibold">Facebook pages</h2>
-        {(pages.data?.data || []).length === 0 && <p className="text-sm text-slate-500">{pages.error || "No pages found."}</p>}
-        {(pages.data?.data || []).map((p: any) => <p key={p.id} className="text-sm">{p.name} <span className="text-slate-500">({p.id})</span></p>)}</section>
-      <section className={card + " space-y-3"}><h2 className="font-semibold">Notifications</h2>
-        {PREFS.map(([k, label]) => <label key={k} className="flex items-center gap-3 text-sm"><input type="checkbox" checked={!!prefs[k]} onChange={() => flip(k)} />{label}</label>)}
-        <p className="text-xs text-slate-500">Saved on this device.</p></section>
-      <section className={card}><h2 className="font-semibold">Team</h2><p className="mt-1 text-sm text-slate-600">Team members and roles are managed in <a className="text-azure underline" href="https://business.facebook.com/settings/people" target="_blank" rel="noreferrer">Meta Business Settings</a>.</p></section>
+      <PageHead title={t("s.title")} sub={t("s.sub")} />
+      <div className="stagger space-y-5">
+        <section className="card p-5">
+          <div className="flex items-center gap-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-navy text-xl font-bold text-brand">{(name || "?").charAt(0).toUpperCase()}</span>
+            <div className="min-w-0"><p className="truncate text-base font-bold">{name || t("s.notconn")}</p>{me.data?.email && <p className="truncate text-sm text-ink-soft">{me.data.email}</p>}</div>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <a href="/api/auth/meta/login" className="btn btn-ghost btn-sm text-azure">{t("s.reconnect")}</a>
+            <a href="/api/auth/logout" className="btn btn-danger btn-sm"><Icon n="logout" size={16} />{t("nav.logout")}</a>
+          </div>
+        </section>
+
+        <section className="card space-y-5 p-5">
+          <h2 className="text-base font-bold">{t("s.lang")}</h2>
+          <Segmented value={lang} onChange={(v) => setLang(v as "en" | "bn")} options={[["en", "English"], ["bn", "বাংলা"]]} />
+          <Field label={t("s.rate")}><input type="number" min="1" inputMode="decimal" className="field" value={rate} onChange={(e) => setRate(Number(e.target.value))} /></Field>
+        </section>
+
+        <section className="card p-5">
+          <h2 className="mb-2 text-base font-bold">{t("s.accounts")}</h2>
+          {accounts.length === 0 && <p className="py-4 text-sm text-ink-mute">{t("s.noaccounts")}</p>}
+          <ul className="divide-y divide-line">
+            {accounts.map((a) => (
+              <li key={a.id} className="flex items-center gap-3 py-3.5">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-canvas text-sm font-bold text-ink-soft">{a.name.trim().charAt(0).toUpperCase()}</span>
+                <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-semibold">{a.name}</p><p className="truncate text-xs text-ink-mute">{a.id}</p></div>
+                {a.id === account && <span className="chip bg-azure/10 text-azure"><Icon n="check" size={13} /></span>}
+                <span className="chip bg-canvas text-ink-soft">{a.currency}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="card p-5">
+          <h2 className="mb-2 text-base font-bold">{t("s.pages")}</h2>
+          {pageList.length === 0 && <p className="py-4 text-sm text-ink-mute">{pages.error || t("s.nopages")}</p>}
+          <ul className="divide-y divide-line">
+            {pageList.map((p: any) => (
+              <li key={p.id} className="py-3.5"><p className="break-words text-[15px] font-semibold">{p.name}</p><p className="text-xs text-ink-mute">{p.id}</p></li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="card p-5">
+          <h2 className="mb-2 text-base font-bold">{t("s.notif")}</h2>
+          <div className="divide-y divide-line">
+            {([["ad_status", "s.n1"], ["low_balance", "s.n2"], ["weekly", "s.n3"]] as const).map(([k, label]) => <div key={k} className="py-2.5"><Switch checked={!!prefs[k]} onChange={() => flip(k)} label={t(label)} /></div>)}
+          </div>
+          <p className="mt-2 text-xs text-ink-mute">{t("s.device")}</p>
+        </section>
+
+        <section className="card p-5">
+          <h2 className="text-base font-bold">{t("s.team")}</h2>
+          <p className="mt-1 text-sm text-ink-soft">{t("s.teamtxt")}</p>
+          <a className="btn btn-ghost btn-sm mt-3" href="https://business.facebook.com/settings/people" target="_blank" rel="noreferrer">{t("s.teamlink")}<Icon n="external" size={15} /></a>
+        </section>
+      </div>
     </>
   );
 }

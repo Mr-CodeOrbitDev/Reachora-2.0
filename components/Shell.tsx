@@ -3,24 +3,29 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { I18nProvider, useI18n } from "@/lib/i18n";
+import { cx } from "@/lib/api";
+import { Icon, Sheet } from "@/components/ui";
 
 export type Acc = { id: string; name: string; currency: string; account_status?: number };
 const Ctx = createContext<{ accounts: Acc[]; account: string; currency: string }>({ accounts: [], account: "", currency: "USD" });
 export const useAccount = () => useContext(Ctx);
 
-const NAV: [string, string][] = [
-  ["nav.dashboard", "/dashboard"], ["nav.campaigns", "/campaigns"], ["nav.boost", "/boost"], ["nav.audiences", "/audiences"], ["nav.creatives", "/creatives"],
-  ["nav.reports", "/reports"], ["nav.billing", "/billing"], ["nav.tools", "/tools"], ["nav.settings", "/settings"], ["nav.support", "/support"],
+const GROUPS: { title: string; items: [string, string, string][] }[] = [
+  { title: "nav.g.ads", items: [["nav.dashboard", "/dashboard", "dashboard"], ["nav.campaigns", "/campaigns", "campaigns"], ["nav.boost", "/boost", "boost"], ["nav.audiences", "/audiences", "audiences"], ["nav.creatives", "/creatives", "creatives"]] },
+  { title: "nav.g.manage", items: [["nav.reports", "/reports", "reports"], ["nav.billing", "/billing", "billing"], ["nav.tools", "/tools", "tools"]] },
+  { title: "nav.g.account", items: [["nav.settings", "/settings", "settings"], ["nav.support", "/support", "support"]] },
 ];
+const TABS: [string, string, string][] = [["nav.dashboard", "/dashboard", "dashboard"], ["nav.campaigns", "/campaigns", "campaigns"], ["nav.boost", "/boost", "boost"], ["nav.reports", "/reports", "reports"]];
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   return <I18nProvider><Inner>{children}</Inner></I18nProvider>;
 }
 
 function Inner({ children }: { children: React.ReactNode }) {
-  const path = usePathname();
+  const path = usePathname() || "";
   const { t, lang, setLang } = useI18n();
   const [open, setOpen] = useState(false);
+  const [pickAcc, setPickAcc] = useState(false);
   const [accounts, setAccounts] = useState<Acc[]>([]);
   const [account, setAccountState] = useState("");
   const [error, setError] = useState("");
@@ -70,53 +75,121 @@ function Inner({ children }: { children: React.ReactNode }) {
     return () => { window.removeEventListener("touchstart", start); window.removeEventListener("touchend", end); };
   }, []);
 
-  const pick = (id: string) => { setAccountState(id); localStorage.setItem("reachora_account", id); };
-  const currency = accounts.find((a) => a.id === account)?.currency || "USD";
+  const pick = (id: string) => { setAccountState(id); try { localStorage.setItem("reachora_account", id); } catch {} };
+  const cur = accounts.find((a) => a.id === account);
+  const currency = cur?.currency || "USD";
+  const isOn = (href: string) => path === href || path.startsWith(href + "/");
+
+  const NavList = ({ onNav }: { onNav?: () => void }) => (
+    <nav className="flex-1 space-y-6 overflow-y-auto px-4 pb-4">
+      {GROUPS.map((g) => (
+        <div key={g.title}>
+          <p className="mb-2 px-3 text-xs font-semibold text-white/45">{t(g.title)}</p>
+          <ul className="space-y-1">
+            {g.items.map(([key, href, icon]) => {
+              const on = isOn(href);
+              return (
+                <li key={href}>
+                  <Link href={href} onClick={onNav} className={cx("relative flex min-h-[46px] items-center gap-3 rounded-ctl px-3 text-[15px] font-medium transition-colors", on ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5 hover:text-white")}>
+                    {on && <span className="absolute -left-4 top-2.5 h-[calc(100%-20px)] w-1 rounded-r-full bg-brand" />}
+                    <Icon n={icon} size={20} className={on ? "text-brand" : ""} />{t(key)}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+  const Brand = () => (
+    <Link href="/dashboard" className="flex items-center gap-3 px-6 pb-6 pt-7">
+      <img src="/logo.png" alt="Reachora" className="h-10 w-10 rounded-xl" />
+      <span className="text-[22px] font-bold tracking-tight text-white">Reach<span className="text-brand">ora</span></span>
+    </Link>
+  );
+  const Logout = () => (
+    <a href="/api/auth/logout" className="m-4 mt-0 flex min-h-[46px] items-center justify-center gap-2 rounded-ctl border border-white/15 text-sm font-semibold text-white/80 transition-colors hover:bg-white/5"><Icon n="logout" size={18} />{t("nav.logout")}</a>
+  );
 
   return (
     <Ctx.Provider value={{ accounts, account, currency }}>
-      <div className="min-h-screen md:pl-64">
-        {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
-        <aside className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-navy text-slate-200 transition-transform md:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
-          <Link href="/dashboard" className="flex items-center gap-3 p-5">
-            <img src="/logo.png" alt="Reachora" className="h-10 w-10 rounded-lg" />
-            <span className="text-xl font-bold text-white">Reach<span className="text-brand">ora</span></span>
-          </Link>
-          <nav className="flex-1 space-y-1 overflow-y-auto px-3">
-            {NAV.map(([key, href]) => {
-              const active = path === href || path.startsWith(href + "/");
-              return (
-                <Link key={href} href={href} className={`block rounded-lg px-4 py-2.5 text-sm font-medium ${active ? "bg-azure/20 text-brand" : "hover:bg-white/5"}`}>{t(key)}</Link>
-              );
-            })}
-          </nav>
-          <a href="/api/auth/logout" className="m-4 rounded-lg border border-white/15 px-4 py-2 text-center text-sm hover:bg-white/5">{t("nav.logout")}</a>
-        </aside>
+      <div className="min-h-screen md:pl-72">
+        {/* Desktop sidebar */}
+        <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col bg-navy md:flex"><Brand /><NavList /><Logout /></aside>
 
-        <div className="sticky top-0 z-20">
-          {!online && <div className="bg-amber px-4 py-2 text-center text-sm font-medium text-white">{t("offline")}</div>}
-          {refreshing && <div className="bg-azure px-4 py-1.5 text-center text-xs font-medium text-white">{t("refreshing")}</div>}
-          <header className="flex items-center gap-3 border-b bg-white px-4 py-3">
-            <button onClick={() => setOpen(true)} aria-label="Open menu" className="rounded-lg border p-2 md:hidden">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        {/* Mobile drawer */}
+        {open && (
+          <div className="fixed inset-0 z-50 md:hidden">
+            <div className="absolute inset-0 animate-fade bg-navy/60" onClick={() => setOpen(false)} />
+            <aside className="relative flex h-full w-[82%] max-w-[320px] animate-drawer flex-col bg-navy pt-[env(safe-area-inset-top)]">
+              <button onClick={() => setOpen(false)} aria-label={t("close")} className="absolute right-3 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white"><Icon n="x" size={18} /></button>
+              <Brand /><NavList onNav={() => setOpen(false)} /><Logout />
+            </aside>
+          </div>
+        )}
+
+        {/* Top bar */}
+        <div className="sticky top-0 z-30">
+          {!online && <div className="flex items-center justify-center gap-2 bg-amber px-4 py-2 text-center text-sm font-semibold text-white"><Icon n="alert" size={16} />{t("offline")}</div>}
+          {refreshing && <div className="bg-azure px-4 py-1.5 text-center text-xs font-semibold text-white">{t("refreshing")}</div>}
+          <header className="flex items-center gap-2.5 border-b border-line bg-white/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur md:px-8">
+            <button onClick={() => setOpen(true)} aria-label={t("menu")} className="grid h-12 w-12 shrink-0 place-items-center rounded-ctl border border-line bg-white md:hidden"><Icon n="menu" /></button>
+            <button onClick={() => accounts.length && setPickAcc(true)} aria-label={t("acc.pick")} className="flex min-h-[48px] min-w-0 flex-1 items-center gap-3 rounded-ctl border border-line bg-white px-3 text-left transition-colors hover:bg-canvas md:max-w-sm md:flex-none md:pr-4">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy text-sm font-bold text-brand">{(cur?.name || "?").trim().charAt(0).toUpperCase()}</span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold leading-tight">{cur?.name || t("noacc")}</span>{cur && <span className="block truncate text-[11px] leading-tight text-ink-mute">{cur.id}</span>}</span>
+              <Icon n="chevron-down" size={18} className="shrink-0 text-ink-mute" />
             </button>
-            <select value={account} onChange={(e) => pick(e.target.value)} className="min-w-0 flex-1 rounded-lg border bg-white p-2 text-sm md:max-w-sm">
-              {accounts.length === 0 && <option value="">{t("noacc")}</option>}
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.id})</option>)}
-            </select>
-            <button onClick={() => setLang(lang === "en" ? "bn" : "en")} className="shrink-0 rounded-lg border px-3 py-2 text-sm font-semibold">{lang === "en" ? "বাং" : "EN"}</button>
+            <div role="group" aria-label={t("lang.switch")} className="flex h-12 shrink-0 items-center rounded-ctl bg-canvas p-1 text-[13px] font-bold">
+              {(["en", "bn"] as const).map((l) => <button key={l} onClick={() => setLang(l)} className={cx("h-full min-w-[42px] rounded-xl px-2 transition-all duration-200", lang === l ? "bg-white text-ink shadow-card" : "text-ink-mute")}>{l === "en" ? "EN" : "বাং"}</button>)}
+            </div>
           </header>
         </div>
 
-        <main className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
+        <main className="mx-auto max-w-6xl space-y-6 px-4 pb-32 pt-6 md:px-8 md:pb-12 md:pt-8">
           {error && (
-            <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+            <div className="alert-bad">
               {error}{" "}
-              {error.includes("Not connected") && <a href="/api/auth/meta/login" className="font-semibold underline">{t("connect")}</a>}
+              {error.includes("Not connected") && <a href="/api/auth/meta/login" className="font-bold underline">{t("connect")}</a>}
             </div>
           )}
-          {children}
+          <div key={path} className="page-in space-y-6">{children}</div>
         </main>
+
+        {/* Mobile tab bar */}
+        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+          <ul className="mx-auto grid max-w-md grid-cols-5">
+            {TABS.map(([key, href, icon]) => {
+              const on = isOn(href); const hero = href === "/boost";
+              return (
+                <li key={href}>
+                  <Link href={href} className={cx("flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors", on ? "text-azure" : "text-ink-mute")}>
+                    {hero
+                      ? <span className={cx("-mt-6 grid h-12 w-12 place-items-center rounded-2xl text-white shadow-[0_10px_24px_-8px_rgba(29,142,245,.8)] transition-transform active:scale-95", on ? "bg-navy" : "bg-azure")}><Icon n={icon} size={22} /></span>
+                      : <Icon n={icon} size={22} />}
+                    <span className={hero ? "-mt-0.5" : ""}>{t(key)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+            <li><button onClick={() => setOpen(true)} className="flex min-h-[60px] w-full flex-col items-center justify-center gap-1 text-[11px] font-semibold text-ink-mute"><Icon n="more" size={22} /><span>{t("nav.more")}</span></button></li>
+          </ul>
+        </nav>
+
+        <Sheet open={pickAcc} onClose={() => setPickAcc(false)} title={t("acc.pick")}>
+          <ul className="space-y-1 py-1">
+            {accounts.length === 0 && <li className="px-3 py-6 text-center text-sm text-ink-mute">{t("acc.none")}</li>}
+            {accounts.map((a) => (
+              <li key={a.id}>
+                <button onClick={() => { pick(a.id); setPickAcc(false); }} className={cx("flex w-full items-center gap-3 rounded-ctl px-3 py-3.5 text-left transition-colors", a.id === account ? "bg-azure/10" : "hover:bg-canvas")}>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-navy text-sm font-bold text-brand">{a.name.trim().charAt(0).toUpperCase()}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{a.name}</span><span className="block truncate text-xs text-ink-mute">{a.id} · {a.currency}</span></span>
+                  {a.id === account && <Icon n="check" size={20} className="check-pop text-azure" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
       </div>
     </Ctx.Provider>
   );

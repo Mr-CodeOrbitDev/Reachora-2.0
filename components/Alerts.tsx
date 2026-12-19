@@ -2,6 +2,7 @@
 import { useAccount } from "@/components/Shell";
 import { useApi } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { Icon } from "@/components/ui";
 import type { Row } from "@/components/CampaignCards";
 // In-app alerts: budget nearly used, ads with review problems, inactive ad account.
 export default function Alerts({ campaigns }: { campaigns: Row[] }) {
@@ -20,9 +21,9 @@ export default function Alerts({ campaigns }: { campaigns: Row[] }) {
   ((ads.data?.data || []) as any[]).filter((a: any) => ["DISAPPROVED", "WITH_ISSUES"].includes(a.effective_status)).forEach((a: any) => items.push({ tone: "red", text: `${t("a.rejected")}: ${a.name}` }));
   if (!items.length) return null;
   return (
-    <section className="space-y-2 rounded-xl border bg-white p-4">
-      <h2 className="text-sm font-semibold">{t("a.title")} ({items.length})</h2>
-      {items.slice(0, 6).map((i, k) => <p key={k} className={`rounded-lg px-3 py-2 text-sm ${i.tone === "red" ? "bg-red-50 text-red-700" : "bg-amber/10 text-amber"}`}>{i.text}</p>)}
+    <section className="card space-y-2.5 p-4">
+      <h2 className="flex items-center gap-2 text-sm font-bold"><Icon n="alert" size={18} className="text-amber" />{t("a.title")} <span className="rounded-full bg-canvas px-2 py-0.5 text-xs text-ink-soft">{items.length}</span></h2>
+      {items.slice(0, 6).map((i, k) => <p key={k} className={i.tone === "red" ? "alert-bad" : "alert-warn"}>{i.text}</p>)}
     </section>
   );
 }

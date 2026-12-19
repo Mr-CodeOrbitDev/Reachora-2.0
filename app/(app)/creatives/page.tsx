@@ -1,9 +1,14 @@
 "use client";
 import { useState } from "react";
 import { useAccount } from "@/components/Shell";
-import { api, useApi, inp, errc } from "@/lib/api";
+import { api, useApi, cx } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
+import { Skeleton } from "@/components/Skeleton";
+import { Empty, Icon, PageHead } from "@/components/ui";
+
 export default function Creatives() {
   const { account } = useAccount();
+  const { t } = useI18n();
   const { data, error, loading, reload } = useApi(account ? `/api/meta/images?account=${account}` : null);
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
   async function upload(file: File) {
@@ -14,14 +19,16 @@ export default function Creatives() {
   const imgs: any[] = data?.data || [];
   return (
     <>
-      <div><h1 className="text-2xl font-bold">Creatives</h1><p className="text-sm text-slate-500">Your image library. Use these in the campaign wizard.</p></div>
-      {(error || msg) && <p className={errc}>{error || msg}</p>}
-      <label className="block space-y-1 text-sm"><span className="font-medium">{busy ? "Uploading..." : "Upload image"}</span>
-        <input type="file" accept="image/*" disabled={busy || !account} className={inp} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} /></label>
-      {loading && <p className="text-sm text-slate-500">Loading images...</p>}
-      {!loading && imgs.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-slate-500">No images yet. Upload your first image above.</p>}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{imgs.map((i) => (
-        <div key={i.hash} className="overflow-hidden rounded-xl border bg-white"><img src={i.url} alt={i.name} className="aspect-square w-full object-cover" /><p className="truncate p-2 text-xs text-slate-600">{i.name}</p></div>))}</div>
+      <PageHead title={t("cr.title")} sub={t("cr.sub")} />
+      {(error || msg) && <p className="alert-bad">{error || msg}</p>}
+      <label className={cx("flex min-h-[88px] cursor-pointer items-center justify-center gap-3 rounded-xl2 border-2 border-dashed border-line bg-white text-sm font-semibold text-ink-soft transition-colors hover:border-azure hover:text-azure", (busy || !account) && "pointer-events-none opacity-60")}>
+        <Icon n="upload" size={22} />{busy ? t("cr.uploading") : t("cr.upload")}
+        <input type="file" accept="image/*" disabled={busy || !account} className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+      </label>
+      {loading && !data && <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="aspect-square rounded-xl2" />)}</div>}
+      {!loading && imgs.length === 0 && <Empty icon="creatives" text={t("cr.empty")} />}
+      <div className="stagger grid grid-cols-2 gap-3 md:grid-cols-4">{imgs.map((i) => (
+        <div key={i.hash} className="card overflow-hidden"><img src={i.url} alt={i.name} className="aspect-square w-full object-cover" /><p className="truncate px-3 py-2.5 text-xs font-medium text-ink-soft">{i.name}</p></div>))}</div>
     </>
   );
 }

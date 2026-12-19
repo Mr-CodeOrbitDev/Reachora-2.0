@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { api, inp } from "@/lib/api";
+import { api, cx } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import Money from "@/components/Money";
+import { Empty, Icon, StatusChip } from "@/components/ui";
 
 export type Row = {
   id: string; name: string; status: string; objective: string; budgetType: "daily" | "lifetime";
@@ -21,7 +22,7 @@ function Card({ r, onChanged, detail }: { r: Row; onChanged: () => void; detail:
   const canToggle = active || r.status === "PAUSED";
   const pct = r.budget > 0 ? Math.min(100, (r.spent / r.budget) * 100) : 0;
   const daysLabel = r.days ? `${r.days} ${t("c.days")}` : r.ongoing ? t("c.sofar") : "";
-  const small = "rounded-lg border bg-white px-3 py-2 text-xs font-semibold disabled:opacity-50";
+  const tone = pct >= 100 ? "bg-bad" : pct >= 80 ? "bg-amber" : "bg-gradient-to-r from-azure to-brand";
 
   const run = async (body: Record<string, unknown>) => {
     setBusy(true); setErr("");
@@ -38,50 +39,52 @@ function Card({ r, onChanged, detail }: { r: Row; onChanged: () => void; detail:
   };
 
   return (
-    <article className="overflow-hidden rounded-2xl border bg-white">
-      <div className="flex gap-3 p-4">
+    <article className="card overflow-hidden">
+      <div className="flex gap-3.5 p-4 pb-3">
         {r.image
-          ? <img src={r.image} alt="" referrerPolicy="no-referrer" className="h-20 w-20 shrink-0 rounded-xl border object-cover" />
-          : <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs text-slate-400">{t("c.noimg")}</div>}
+          ? <img src={r.image} alt="" referrerPolicy="no-referrer" className="h-16 w-16 shrink-0 rounded-2xl border border-line object-cover" />
+          : <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-canvas text-ink-mute"><Icon n="creatives" size={22} /></div>}
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="line-clamp-2 break-words text-sm font-semibold">{r.name}</h3>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${active ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"}`}>{r.status}</span>
-          </div>
-          <p className="mt-1 truncate text-xs font-medium text-slate-600">{t("c.page")}: {r.pageName || "—"}</p>
-          <p className="text-xs text-slate-400">{r.objective.replace("OUTCOME_", "")}</p>
+          <h3 className="line-clamp-2 break-words text-[15px] font-bold leading-snug">{r.name}</h3>
+          <p className="mt-0.5 truncate text-xs text-ink-soft">{r.pageName || t("c.noimg")}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2"><StatusChip status={r.status} /><span className="text-xs text-ink-mute">{r.objective.replace("OUTCOME_", "").toLowerCase().replace(/^./, (c) => c.toUpperCase())}</span></div>
         </div>
       </div>
-      <div className="border-t bg-slate-50/60 px-4 py-3">
-        <div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-azure" style={{ width: `${pct}%` }} /></div>
-        <p className="mt-1 text-xs text-slate-500">{pct.toFixed(1)}% {t("c.pct")}</p>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <div><p className="text-xs text-slate-500">{t("c.daily")}</p><p className="font-semibold">{r.dailyBudget > 0 ? <Money n={r.dailyBudget} /> : "—"}</p></div>
-          <div><p className="text-xs text-slate-500">{t("c.total")}{daysLabel ? ` (${daysLabel})` : ""}</p><p className="font-semibold">{r.budget > 0 ? <Money n={r.budget} /> : "—"}</p></div>
-          <div><p className="text-xs text-slate-500">{t("c.used")}</p><p className="font-semibold text-amber"><Money n={r.spent} /></p></div>
-          <div><p className="text-xs text-slate-500">{t("c.remaining")}</p><p className="font-semibold text-azure">{r.budget > 0 ? <Money n={r.remaining} /> : "—"}</p></div>
+
+      <div className="px-4 pb-4">
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm font-semibold tabular-nums">{pct.toFixed(1)}% <span className="font-medium text-ink-mute">{t("c.pct")}</span></span>
+          {daysLabel && <span className="text-xs text-ink-mute">{daysLabel}</span>}
         </div>
+        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-canvas"><div className={cx("fill-grow h-full rounded-full", tone)} style={{ width: `${pct}%` }} /></div>
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5">
+          <div><dt className="text-xs text-ink-soft">{t("c.daily")}</dt><dd className="mt-0.5 font-bold tabular-nums">{r.dailyBudget > 0 ? <Money n={r.dailyBudget} /> : "—"}</dd></div>
+          <div><dt className="text-xs text-ink-soft">{t("c.total")}</dt><dd className="mt-0.5 font-bold tabular-nums">{r.budget > 0 ? <Money n={r.budget} /> : "—"}</dd></div>
+          <div><dt className="text-xs text-ink-soft">{t("c.used")}</dt><dd className="mt-0.5 font-bold tabular-nums text-[#b54708]"><Money n={r.spent} /></dd></div>
+          <div><dt className="text-xs text-ink-soft">{t("c.remaining")}</dt><dd className="mt-0.5 font-bold tabular-nums text-azure">{r.budget > 0 ? <Money n={r.remaining} /> : "—"}</dd></div>
+        </dl>
       </div>
-      <div className="space-y-3 border-t p-3">
+
+      <div className="space-y-3 border-t border-line bg-canvas/50 p-3">
         <div className="flex flex-wrap gap-2">
-          {canToggle && <button className={small} disabled={busy} onClick={() => run({ action: "status", value: active ? "PAUSED" : "ACTIVE" })}>{active ? t("c.pause") : t("c.resume")}</button>}
-          <button className={small} disabled={busy} onClick={() => open("budget")}>{t("c.editbudget")}</button>
-          <button className={small} disabled={busy} onClick={() => open("extend")}>{t("c.extend")}</button>
-          {detail && <Link href={`/campaigns/${r.id}`} className={small + " ml-auto text-azure"}>{t("c.details")} →</Link>}
+          {canToggle && <button className={cx("btn btn-sm", active ? "btn-ghost" : "btn-primary")} disabled={busy} onClick={() => run({ action: "status", value: active ? "PAUSED" : "ACTIVE" })}><Icon n={active ? "pause" : "play"} size={16} />{active ? t("c.pause") : t("c.resume")}</button>}
+          <button className={cx("btn btn-sm btn-ghost", panel === "budget" && "!border-azure !text-azure")} disabled={busy} onClick={() => open("budget")}><Icon n="edit" size={16} />{t("c.editbudget")}</button>
+          <button className={cx("btn btn-sm btn-ghost", panel === "extend" && "!border-azure !text-azure")} disabled={busy} onClick={() => open("extend")}><Icon n="clock" size={16} />{t("c.extend")}</button>
+          {detail && <Link href={`/campaigns/${r.id}`} className="btn btn-sm btn-ghost ml-auto text-azure">{t("c.details")}<Icon n="chevron-right" size={16} /></Link>}
         </div>
         {panel && (
-          <div className="space-y-2 rounded-lg bg-slate-50 p-3">
-            <label className="block space-y-1 text-xs font-medium text-slate-600">
-              <span>{panel === "budget" ? (r.budgetType === "lifetime" ? t("c.newtotal") : t("c.newdaily")) : (r.days ? t("c.adddays") : t("c.setdays"))}</span>
-              <input type="number" min="1" inputMode="decimal" className={inp} value={val} onChange={(e) => setVal(e.target.value)} />
+          <div className="animate-rise space-y-3 rounded-ctl border border-line bg-white p-3.5">
+            <label className="block">
+              <span className="label">{panel === "budget" ? (r.budgetType === "lifetime" ? t("c.newtotal") : t("c.newdaily")) : (r.days ? t("c.adddays") : t("c.setdays"))}</span>
+              <input type="number" min="1" inputMode="decimal" className="field" value={val} onChange={(e) => setVal(e.target.value)} />
             </label>
             <div className="flex gap-2">
-              <button className="flex-1 rounded-lg bg-azure px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" disabled={busy || !(Number(val) > 0)} onClick={() => run({ action: panel, value: Number(val) })}>{busy ? "..." : t("c.save")}</button>
-              <button className={small} onClick={() => setPanel("")}>{t("c.cancel")}</button>
+              <button className="btn btn-primary btn-sm flex-1" disabled={busy || !(Number(val) > 0)} onClick={() => run({ action: panel, value: Number(val) })}>{busy ? "..." : t("c.save")}</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setPanel("")}>{t("c.cancel")}</button>
             </div>
           </div>
         )}
-        {err && <p className="rounded-lg bg-red-50 p-2 text-xs text-red-700">{err}</p>}
+        {err && <p className="alert-bad !py-2 text-xs">{err}</p>}
       </div>
     </article>
   );
@@ -89,6 +92,6 @@ function Card({ r, onChanged, detail }: { r: Row; onChanged: () => void; detail:
 
 export default function CampaignCards({ rows, onChanged = () => {}, detail = true }: { rows: Row[]; onChanged?: () => void; detail?: boolean }) {
   const { t } = useI18n();
-  if (!rows.length) return <p className="rounded-lg border border-dashed p-6 text-center text-sm text-slate-500">{t("c.empty")}</p>;
-  return <div className="grid gap-4 md:grid-cols-2">{rows.map((r) => <Card key={r.id} r={r} onChanged={onChanged} detail={detail} />)}</div>;
+  if (!rows.length) return <Empty icon="campaigns" text={t("c.empty")} action={<Link href="/boost" className="btn btn-primary btn-sm">{t("nav.boost")}</Link>} />;
+  return <div className="stagger grid gap-4 md:grid-cols-2">{rows.map((r) => <Card key={r.id} r={r} onChanged={onChanged} detail={detail} />)}</div>;
 }

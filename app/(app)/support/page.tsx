@@ -1,26 +1,38 @@
 "use client";
 import { useAccount } from "@/components/Shell";
-import { useApi, card, errc } from "@/lib/api";
-const FAQ = [
-  ["Why is my campaign not spending?", "New campaigns are created paused. Turn them on from Tools, then allow time for Meta to review the ad."],
-  ["Why was my ad rejected?", "Meta reviews every ad against its advertising policies. The reason is shown below. Fix the ad, then request a review again."],
-  ["How is my budget counted?", "The total budget is the daily budget multiplied by the number of days the campaign is scheduled for (or the lifetime budget). If no end date is set, the days since it started are counted."],
-  ["How do I add money?", "Open Billing and choose Add funds. Payments are handled securely by Meta."],
-];
+import { useApi } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
+import { Icon, PageHead, StatusChip } from "@/components/ui";
+
 export default function Support() {
   const { account } = useAccount();
+  const { t } = useI18n();
   const { data, error } = useApi(account ? `/api/meta/ads?account=${account}` : null);
   const bad: any[] = (data?.data || []).filter((a: any) => ["DISAPPROVED", "WITH_ISSUES"].includes(a.effective_status));
   return (
     <>
-      <div><h1 className="text-2xl font-bold">Support</h1><p className="text-sm text-slate-500">Answers and ad review issues.</p></div>
-      {error && <p className={errc}>{error}</p>}
-      <section className={card + " space-y-2"}><h2 className="font-semibold">Ads with review issues</h2>
-        {bad.length === 0 && <p className="text-sm text-slate-500">No rejected ads. Everything looks fine.</p>}
-        {bad.map((a) => <div key={a.id} className="rounded-lg border p-3 text-sm"><p className="font-medium">{a.name} <span className="text-xs text-red-600">{a.effective_status}</span></p>
-          {Object.values(a.ad_review_feedback?.global || {}).map((v: any, i) => <p key={i} className="text-slate-600">{String(v)}</p>)}</div>)}
-        <a className="text-sm font-medium text-azure" href="https://www.facebook.com/business/help" target="_blank" rel="noreferrer">Appeal or get help from Meta</a></section>
-      <section className="space-y-2">{FAQ.map(([q, a]) => <details key={q} className={card}><summary className="cursor-pointer text-sm font-medium">{q}</summary><p className="mt-2 text-sm text-slate-600">{a}</p></details>)}</section>
+      <PageHead title={t("sp.title")} sub={t("sp.sub")} />
+      {error && <p className="alert-bad">{error}</p>}
+      <section className="card space-y-3 p-5">
+        <h2 className="text-base font-bold">{t("sp.issues")}</h2>
+        {bad.length === 0 && <p className="alert-ok">{t("sp.none")}</p>}
+        {bad.map((a) => (
+          <div key={a.id} className="rounded-ctl border border-line p-3.5">
+            <div className="flex items-start justify-between gap-3"><p className="min-w-0 break-words text-sm font-semibold">{a.name}</p><StatusChip status={a.effective_status} /></div>
+            {Object.values(a.ad_review_feedback?.global || {}).map((v: any, i) => <p key={i} className="mt-2 text-sm text-ink-soft">{String(v)}</p>)}
+          </div>
+        ))}
+        <a className="btn btn-ghost btn-sm" href="https://www.facebook.com/business/help" target="_blank" rel="noreferrer">{t("sp.appeal")}<Icon n="external" size={15} /></a>
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold">{t("sp.faq")}</h2>
+        {[1, 2, 3, 4].map((n) => (
+          <details key={n} className="card group p-4">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-semibold"><span>{t("q" + n)}</span><Icon n="chevron-down" size={18} className="shrink-0 text-ink-mute transition-transform duration-200 group-open:rotate-180" /></summary>
+            <p className="mt-3 animate-rise text-sm leading-relaxed text-ink-soft">{t("a" + n)}</p>
+          </details>
+        ))}
+      </section>
     </>
   );
 }
