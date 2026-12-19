@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   l.searchParams.set("fb_exchange_token", short.access_token);
   const long = await (await fetch(l)).json();
   const res = NextResponse.redirect(new URL("/dashboard", req.url));
-  res.cookies.set("meta_token", long.access_token || short.access_token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: long.expires_in || 5184000, path: "/" });
+  res.cookies.set("meta_token", long.access_token || short.access_token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: Math.max(Number(long.expires_in) || 0, 5184000), path: "/" });
   res.cookies.delete("meta_state");
   return res;
 }
