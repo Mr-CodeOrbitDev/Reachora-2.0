@@ -40,7 +40,7 @@ jobs:
       - name: Write Capacitor config
         working-directory: capacitor
         run: |
-          node -e 'require("fs").writeFileSync("capacitor.config.json", JSON.stringify({appId:"com.reachora.app",appName:"Reachora",webDir:"www",server:{url:process.env.APP_URL,androidScheme:"https",allowNavigation:["*.facebook.com","facebook.com"]}},null,2))'
+          node -e 'require("fs").writeFileSync("capacitor.config.json", JSON.stringify({appId:"com.reachora.app",appName:"Reachora",webDir:"www",server:{url:process.env.APP_URL,errorPath:"offline.html",androidScheme:"https",allowNavigation:["*.facebook.com","facebook.com"]}},null,2))'
 
       - name: Create Android project
         working-directory: capacitor

@@ -4,7 +4,7 @@ import { useApi, card, errc } from "@/lib/api";
 const FAQ = [
   ["Why is my campaign not spending?", "New campaigns are created paused. Turn them on from Tools, then allow time for Meta to review the ad."],
   ["Why was my ad rejected?", "Meta reviews every ad against its advertising policies. The reason is shown below. Fix the ad, then request a review again."],
-  ["How is my budget counted?", "The dashboard adds up campaign-level budgets. A daily budget is multiplied by the number of days since the campaign started."],
+  ["How is my budget counted?", "The total budget is the daily budget multiplied by the number of days the campaign is scheduled for (or the lifetime budget). If no end date is set, the days since it started are counted."],
   ["How do I add money?", "Open Billing and choose Add funds. Payments are handled securely by Meta."],
 ];
 export default function Support() {

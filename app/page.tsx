@@ -10,6 +10,7 @@ export default function Home({ searchParams }: { searchParams: { error?: string 
         <a href="/api/auth/meta/login" className="rounded-xl bg-azure px-6 py-3 font-semibold hover:bg-azure/90">Connect with Meta</a>
         <Link href="/dashboard" className="rounded-xl border border-white/20 px-6 py-3 text-sm hover:bg-white/5">Open dashboard</Link>
       </div>
+      <div className="mt-10 flex gap-4 text-xs text-slate-400"><Link href="/privacy">Privacy Policy</Link><Link href="/terms">Terms</Link><Link href="/data-deletion">Data deletion</Link></div>
     </main>
   );
 }

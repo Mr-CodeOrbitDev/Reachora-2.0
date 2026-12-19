@@ -1,20 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { graph } from "@/lib/meta";
+import { fail } from "@/lib/route";
 // GET ?account=act_123 -> campaigns as cards: post image, page name, daily budget, total budget, used, remaining + totals.
 // Total budget = lifetime budget, or daily budget x the days between start and end (if no end date: days since start).
 // Budget is read from the campaign, or from its ad sets when the campaign has none (e.g. boosted posts).
 // Amounts from Meta are in minor units (cents).
 const DAY = 864e5;
 const num = (x: any) => Number(x || 0) / 100;
+type Plan = { total: number; daily: number; days: number | null; ongoing: boolean; kind: "daily" | "lifetime" };
 
-function plan(e: any, now: number, fallbackStart: string) {
+function plan(e: any, now: number, fallbackStart: string): Plan | null {
   const start = new Date(e.start_time || fallbackStart).getTime();
   const endRaw = e.end_time || e.stop_time;
   const end = endRaw ? new Date(endRaw).getTime() : null;
   const days = end ? Math.max(1, Math.ceil((end - start) / DAY)) : null;
   const elapsed = Math.max(1, Math.ceil((now - start) / DAY));
-  if (e.lifetime_budget) { const total = num(e.lifetime_budget); return { total, daily: total / (days || elapsed), days, ongoing: !end }; }
-  if (e.daily_budget) { const daily = num(e.daily_budget); return { total: daily * (days || elapsed), daily, days, ongoing: !end }; }
+  if (e.lifetime_budget) { const total = num(e.lifetime_budget); return { total, daily: total / (days || elapsed), days, ongoing: !end, kind: "lifetime" }; }
+  if (e.daily_budget) { const daily = num(e.daily_budget); return { total: daily * (days || elapsed), daily, days, ongoing: !end, kind: "daily" }; }
   return null;
 }
 
@@ -39,7 +41,7 @@ export async function GET(req: NextRequest) {
   try {
     let data: any;
     try { data = await graph(`/${account}/campaigns`, token, { params: { fields: rich, limit: "50" } }); }
-    catch { data = await graph(`/${account}/campaigns`, token, { params: { fields: base, limit: "50" } }); }
+    catch (e: any) { if (e?.code === 190) throw e; data = await graph(`/${account}/campaigns`, token, { params: { fields: base, limit: "50" } }); }
     const now = Date.now();
     const list: any[] = data.data || [];
     const pageIds = new Set<string>();
@@ -48,8 +50,8 @@ export async function GET(req: NextRequest) {
       const fb = c.start_time || c.created_time;
       let p = plan(c, now, fb);
       if (!p) {
-        const ps = (c.adsets?.data || []).filter((a: any) => !["DELETED", "ARCHIVED"].includes(a.effective_status)).map((a: any) => plan(a, now, fb)).filter(Boolean) as any[];
-        if (ps.length) p = { total: ps.reduce((a, x) => a + x.total, 0), daily: ps.reduce((a, x) => a + x.daily, 0), days: ps.some((x) => x.days) ? Math.max(...ps.map((x) => x.days || 0)) : null, ongoing: ps.some((x) => x.ongoing) };
+        const ps = (c.adsets?.data || []).filter((a: any) => !["DELETED", "ARCHIVED"].includes(a.effective_status)).map((a: any) => plan(a, now, fb)).filter(Boolean) as Plan[];
+        if (ps.length) p = { total: ps.reduce((a, x) => a + x.total, 0), daily: ps.reduce((a, x) => a + x.daily, 0), days: ps.some((x) => x.days) ? Math.max(...ps.map((x) => x.days || 0)) : null, ongoing: ps.some((x) => x.ongoing), kind: ps.some((x) => x.kind === "lifetime") ? "lifetime" : "daily" };
       }
       let image: string | null = null; let pageId = "";
       for (const ad of c.ads?.data || []) {
@@ -59,12 +61,12 @@ export async function GET(req: NextRequest) {
       }
       if (pageId) pageIds.add(pageId);
       const budget = p?.total || 0;
-      return { id: c.id, name: c.name, status: c.status, objective: c.objective || "", budget, dailyBudget: p?.daily || 0, spent, remaining: Math.max(0, budget - spent),
-        days: p?.days || null, ongoing: p?.ongoing || false, image, pageId };
+      return { id: c.id as string, name: c.name as string, status: c.status as string, objective: (c.objective || "") as string, budgetType: (p?.kind || "daily") as "daily" | "lifetime",
+        budget, dailyBudget: p?.daily || 0, spent, remaining: Math.max(0, budget - spent), days: p?.days || null, ongoing: p?.ongoing || false, image, pageId };
     });
-    const names = await pageNames(token, [...pageIds]);
+    const names = await pageNames(token, Array.from(pageIds));
     const campaigns = rows.map(({ pageId, ...r }) => ({ ...r, pageName: pageId ? names[pageId] || null : null }));
     const sum = (k: "budget" | "spent" | "remaining") => campaigns.reduce((a, r) => a + r[k], 0);
     return NextResponse.json({ campaigns, totals: { budget: sum("budget"), spent: sum("spent"), remaining: sum("remaining") } });
-  } catch (e: any) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+  } catch (e: any) { return fail(e); }
 }

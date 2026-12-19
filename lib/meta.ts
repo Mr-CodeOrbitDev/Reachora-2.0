@@ -9,7 +9,7 @@ export async function graph<T = any>(path: string, token: string, { method = "GE
   else { body = new URLSearchParams(params); headers["Content-Type"] = "application/x-www-form-urlencoded"; }
   const res = await fetch(url, { method, headers, body, cache: "no-store" });
   const data = await res.json();
-  if (!res.ok || data.error) throw new Error(data?.error?.message || "Meta API error");
+  if (!res.ok || data.error) { const err: any = new Error(data?.error?.message || "Meta API error"); err.code = data?.error?.code; throw err; }
   return data as T;
 }
 export function money(n: number, currency = "USD") {
