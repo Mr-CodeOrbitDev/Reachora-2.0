@@ -1,0 +1,73 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: "Live https:// address of your deployed Reachora site. Leave empty to use the APP_URL repository variable."
+        required: false
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP_URL: ${{ inputs.app_url || vars.APP_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check app URL
+        run: |
+          if [[ ! "$APP_URL" =~ ^https:// ]]; then
+            echo "::error::Enter your https:// site address when you run this workflow, or set the APP_URL repository variable."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Capacitor
+        working-directory: capacitor
+        run: npm install
+
+      - name: Write Capacitor config
+        working-directory: capacitor
+        run: |
+          node -e 'require("fs").writeFileSync("capacitor.config.json", JSON.stringify({appId:"com.reachora.app",appName:"Reachora",webDir:"www",server:{url:process.env.APP_URL,androidScheme:"https",allowNavigation:["*.facebook.com","facebook.com"]}},null,2))'
+
+      - name: Create Android project
+        working-directory: capacitor
+        run: npx cap add android
+
+      - name: Apply Reachora icon
+        working-directory: capacitor
+        run: |
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p android/app/src/main/res/mipmap-$d
+            cp icons/mipmap-$d/*.png android/app/src/main/res/mipmap-$d/
+          done
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0E1844</color>\n</resources>\n' > android/app/src/main/res/values/ic_launcher_background.xml
+
+      - name: Sync
+        working-directory: capacitor
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: capacitor/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Reachora-APK
+          path: capacitor/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
