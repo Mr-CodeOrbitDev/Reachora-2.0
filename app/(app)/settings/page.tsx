@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { useAccount } from "@/components/Shell";
 import { useApi } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { Field, Icon, PageHead, Segmented, Switch } from "@/components/ui";
+import { Field, Icon, PageHead, Segmented, Sheet, Switch } from "@/components/ui";
+import { PinPad, clearPin, hasPin, savePin } from "@/components/AppLock";
+import { getTheme, setTheme, type Theme } from "@/lib/theme";
 
 export default function Settings() {
   const { accounts, account } = useAccount();
@@ -13,6 +15,18 @@ export default function Settings() {
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
   useEffect(() => { try { setPrefs(JSON.parse(localStorage.getItem("reachora_prefs") || "{}")); } catch {} }, []);
   const flip = (k: string) => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); try { localStorage.setItem("reachora_prefs", JSON.stringify(n)); } catch {} };
+  const [theme, setThemeState] = useState<Theme>("system");
+  const [lockOn, setLockOn] = useState(false);
+  const [step, setStep] = useState<"" | "first" | "again">("");
+  const [first, setFirst] = useState("");
+  const [lockErr, setLockErr] = useState("");
+  useEffect(() => { setThemeState(getTheme()); setLockOn(hasPin()); }, []);
+  const pickTheme = (v: string) => { setThemeState(v as Theme); setTheme(v as Theme); };
+  const onPin = async (p: string) => {
+    if (step === "first") { setFirst(p); setLockErr(""); setStep("again"); }
+    else if (p === first) { await savePin(p); setLockOn(true); setStep(""); setFirst(""); }
+    else { setLockErr(t("s.lockmis")); setStep("first"); }
+  };
   const pageList: any[] = pages.data?.data || [];
   const name: string = me.data?.name || "";
   return (
@@ -28,6 +42,16 @@ export default function Settings() {
             <a href="/api/auth/meta/login" className="btn btn-ghost btn-sm text-azure">{t("s.reconnect")}</a>
             <a href="/api/auth/logout" className="btn btn-danger btn-sm"><Icon n="logout" size={16} />{t("nav.logout")}</a>
           </div>
+        </section>
+
+        <section className="card space-y-4 p-5">
+          <h2 className="text-base font-bold">{t("s.theme")}</h2>
+          <Segmented value={theme} onChange={pickTheme} options={[["system", t("s.th.sys")], ["light", t("s.th.light")], ["dark", t("s.th.dark")]]} />
+        </section>
+
+        <section className="card space-y-3 p-5">
+          <h2 className="flex items-center gap-2 text-base font-bold"><Icon n="lock" size={18} className="text-ink-soft" />{t("s.lock")}</h2>
+          <Switch checked={lockOn} onChange={(v) => { if (v) { setLockErr(""); setStep("first"); } else { clearPin(); setLockOn(false); } }} label={t("s.lockon")} hint={t("s.lockhint")} />
         </section>
 
         <section className="card space-y-5 p-5">
@@ -75,6 +99,10 @@ export default function Settings() {
           <a className="btn btn-ghost btn-sm mt-3" href="https://business.facebook.com/settings/people" target="_blank" rel="noreferrer">{t("s.teamlink")}<Icon n="external" size={15} /></a>
         </section>
       </div>
+
+      <Sheet open={!!step} onClose={() => { setStep(""); setFirst(""); }} title={t("s.lock")}>
+        <PinPad title={step === "again" ? t("s.lockagain") : t("s.lockset")} error={lockErr} onDone={onPin} />
+      </Sheet>
     </>
   );
 }

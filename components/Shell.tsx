@@ -5,20 +5,22 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { I18nProvider, useI18n } from "@/lib/i18n";
 import { cx } from "@/lib/api";
 import { Icon, Sheet } from "@/components/ui";
+import AppLock from "@/components/AppLock";
+import { UndoProvider } from "@/components/Undo";
 
 export type Acc = { id: string; name: string; currency: string; account_status?: number };
 const Ctx = createContext<{ accounts: Acc[]; account: string; currency: string }>({ accounts: [], account: "", currency: "USD" });
 export const useAccount = () => useContext(Ctx);
 
 const GROUPS: { title: string; items: [string, string, string][] }[] = [
-  { title: "nav.g.ads", items: [["nav.dashboard", "/dashboard", "dashboard"], ["nav.campaigns", "/campaigns", "campaigns"], ["nav.boost", "/boost", "boost"], ["nav.audiences", "/audiences", "audiences"], ["nav.creatives", "/creatives", "creatives"]] },
+  { title: "nav.g.ads", items: [["nav.dashboard", "/dashboard", "dashboard"], ["nav.campaigns", "/campaigns", "campaigns"], ["nav.boost", "/boost", "boost"], ["nav.recs", "/recommendations", "bulb"], ["nav.audiences", "/audiences", "audiences"], ["nav.creatives", "/creatives", "creatives"]] },
   { title: "nav.g.manage", items: [["nav.reports", "/reports", "reports"], ["nav.billing", "/billing", "billing"], ["nav.tools", "/tools", "tools"]] },
   { title: "nav.g.account", items: [["nav.settings", "/settings", "settings"], ["nav.support", "/support", "support"]] },
 ];
 const TABS: [string, string, string][] = [["nav.dashboard", "/dashboard", "dashboard"], ["nav.campaigns", "/campaigns", "campaigns"], ["nav.boost", "/boost", "boost"], ["nav.reports", "/reports", "reports"]];
 
 export default function Shell({ children }: { children: React.ReactNode }) {
-  return <I18nProvider><Inner>{children}</Inner></I18nProvider>;
+  return <I18nProvider><UndoProvider><AppLock><Inner>{children}</Inner></AppLock></UndoProvider></I18nProvider>;
 }
 
 function Inner({ children }: { children: React.ReactNode }) {

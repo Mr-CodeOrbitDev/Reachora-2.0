@@ -21,7 +21,7 @@ export default function Tools() {
     const r = await api("/api/meta/manage", { action, ids: sel }); setSel([]); camps.reload();
     return `${r.ok} ${t("t.done")}${r.failed.length ? `, ${r.failed.length} ${t("t.failed")}: ${r.failed[0]}` : ""}.`;
   });
-  const ACTIONS: [string, string, string][] = [["resume", "t.on", "play"], ["pause", "t.pause", "pause"], ["duplicate", "t.dup", "copy"], ["delete", "t.del", "trash"]];
+  const ACTIONS: [string, string, string][] = [["resume", "t.on", "play"], ["pause", "t.pause", "pause"], ["duplicate", "t.dup", "copy"], ["archive", "t.arch", "archive"], ["delete", "t.del", "trash"]];
   return (
     <>
       <PageHead title={t("t.title")} sub={t("t.sub")} />
@@ -29,7 +29,7 @@ export default function Tools() {
 
       <section className="card space-y-4 p-5">
         <div className="flex items-center justify-between"><h2 className="text-base font-bold">{t("t.bulk")}</h2>{sel.length > 0 && <span className="chip animate-fade bg-azure/10 text-azure">{sel.length} {t("t.selected")}</span>}</div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {ACTIONS.map(([a, k, icon]) => <button key={a} disabled={!sel.length || busy} onClick={() => bulk(a)} className={cx("btn btn-sm btn-ghost", a === "delete" && "!border-bad/30 text-bad")}><Icon n={icon} size={16} />{t(k)}</button>)}
         </div>
         {rows.length === 0 ? <Empty icon="campaigns" text={t("t.nocamp")} /> : (

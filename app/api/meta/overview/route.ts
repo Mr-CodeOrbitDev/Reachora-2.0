@@ -7,7 +7,7 @@ import { fail } from "@/lib/route";
 // Amounts from Meta are in minor units (cents).
 const DAY = 864e5;
 const num = (x: any) => Number(x || 0) / 100;
-type Plan = { total: number; daily: number; days: number | null; ongoing: boolean; kind: "daily" | "lifetime" };
+type Plan = { total: number; daily: number; days: number | null; ongoing: boolean; ended: boolean; kind: "daily" | "lifetime" };
 
 function plan(e: any, now: number, fallbackStart: string): Plan | null {
   const start = new Date(e.start_time || fallbackStart).getTime();
@@ -15,8 +15,9 @@ function plan(e: any, now: number, fallbackStart: string): Plan | null {
   const end = endRaw ? new Date(endRaw).getTime() : null;
   const days = end ? Math.max(1, Math.ceil((end - start) / DAY)) : null;
   const elapsed = Math.max(1, Math.ceil((now - start) / DAY));
-  if (e.lifetime_budget) { const total = num(e.lifetime_budget); return { total, daily: total / (days || elapsed), days, ongoing: !end, kind: "lifetime" }; }
-  if (e.daily_budget) { const daily = num(e.daily_budget); return { total: daily * (days || elapsed), daily, days, ongoing: !end, kind: "daily" }; }
+  const ended = end !== null && end < now;
+  if (e.lifetime_budget) { const total = num(e.lifetime_budget); return { total, daily: total / (days || elapsed), days, ongoing: !end, ended, kind: "lifetime" }; }
+  if (e.daily_budget) { const daily = num(e.daily_budget); return { total: daily * (days || elapsed), daily, days, ongoing: !end, ended, kind: "daily" }; }
   return null;
 }
 
@@ -39,9 +40,14 @@ export async function GET(req: NextRequest) {
   const base = "id,name,status,objective,daily_budget,lifetime_budget,start_time,stop_time,created_time,insights.date_preset(maximum){spend}";
   const rich = base + ",adsets.limit(10){daily_budget,lifetime_budget,start_time,end_time,effective_status},ads.limit(5){creative.thumbnail_width(480).thumbnail_height(480){thumbnail_url,image_url,effective_object_story_id,object_story_id,object_story_spec{page_id}}}";
   try {
-    let data: any;
-    try { data = await graph(`/${account}/campaigns`, token, { params: { fields: rich, limit: "50" } }); }
-    catch (e: any) { if (e?.code === 190) throw e; data = await graph(`/${account}/campaigns`, token, { params: { fields: base, limit: "50" } }); }
+    // Archived campaigns are asked for too, so the app can show them under the Archived filter.
+    const withArchived = JSON.stringify(["ACTIVE", "PAUSED", "ARCHIVED", "IN_PROCESS", "WITH_ISSUES"]);
+    const attempts: [string, boolean][] = [[rich, true], [base, true], [base, false]];
+    let data: any = null;
+    for (const [fields, filtered] of attempts) {
+      try { data = await graph(`/${account}/campaigns`, token, { params: filtered ? { fields, limit: "50", effective_status: withArchived } : { fields, limit: "50" } }); break; }
+      catch (e: any) { if (e?.code === 190) throw e; if (fields === base && !filtered) throw e; }
+    }
     const now = Date.now();
     const list: any[] = data.data || [];
     const pageIds = new Set<string>();
@@ -51,7 +57,7 @@ export async function GET(req: NextRequest) {
       let p = plan(c, now, fb);
       if (!p) {
         const ps = (c.adsets?.data || []).filter((a: any) => !["DELETED", "ARCHIVED"].includes(a.effective_status)).map((a: any) => plan(a, now, fb)).filter(Boolean) as Plan[];
-        if (ps.length) p = { total: ps.reduce((a, x) => a + x.total, 0), daily: ps.reduce((a, x) => a + x.daily, 0), days: ps.some((x) => x.days) ? Math.max(...ps.map((x) => x.days || 0)) : null, ongoing: ps.some((x) => x.ongoing), kind: ps.some((x) => x.kind === "lifetime") ? "lifetime" : "daily" };
+        if (ps.length) p = { total: ps.reduce((a, x) => a + x.total, 0), daily: ps.reduce((a, x) => a + x.daily, 0), days: ps.some((x) => x.days) ? Math.max(...ps.map((x) => x.days || 0)) : null, ongoing: ps.some((x) => x.ongoing), ended: ps.every((x) => x.ended), kind: ps.some((x) => x.kind === "lifetime") ? "lifetime" : "daily" };
       }
       let image: string | null = null; let pageId = "";
       for (const ad of c.ads?.data || []) {
@@ -62,11 +68,12 @@ export async function GET(req: NextRequest) {
       if (pageId) pageIds.add(pageId);
       const budget = p?.total || 0;
       return { id: c.id as string, name: c.name as string, status: c.status as string, objective: (c.objective || "") as string, budgetType: (p?.kind || "daily") as "daily" | "lifetime",
-        budget, dailyBudget: p?.daily || 0, spent, remaining: Math.max(0, budget - spent), days: p?.days || null, ongoing: p?.ongoing || false, image, pageId };
+        budget, dailyBudget: p?.daily || 0, spent, remaining: Math.max(0, budget - spent), days: p?.days || null, ongoing: p?.ongoing || false, ended: p?.ended || false, image, pageId };
     });
     const names = await pageNames(token, Array.from(pageIds));
     const campaigns = rows.map(({ pageId, ...r }) => ({ ...r, pageName: pageId ? names[pageId] || null : null }));
-    const sum = (k: "budget" | "spent" | "remaining") => campaigns.reduce((a, r) => a + r[k], 0);
+    // Archived campaigns are not counted in the dashboard totals.
+    const sum = (k: "budget" | "spent" | "remaining") => campaigns.filter((r) => r.status !== "ARCHIVED").reduce((a, r) => a + r[k], 0);
     return NextResponse.json({ campaigns, totals: { budget: sum("budget"), spent: sum("spent"), remaining: sum("remaining") } });
   } catch (e: any) { return fail(e); }
 }

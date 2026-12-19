@@ -24,6 +24,7 @@ export default function CampaignDetail() {
   const stats: [string, React.ReactNode][] = tt ? [
     [t("d.reach"), tt.reach.toLocaleString()], [t("d.impr"), tt.impressions.toLocaleString()], [t("d.clicks"), tt.clicks.toLocaleString()],
     [t("d.ctr"), `${tt.ctr.toFixed(2)}%`], [t("d.cpc"), <Money key="cpc" n={tt.cpc} bdt={false} />], [t("d.msgs"), tt.messages.toLocaleString()],
+    [t("d.cpm"), tt.messages > 0 ? <Money key="cpm" n={tt.spend / tt.messages} bdt={false} /> : "—"],
   ] : [];
 
   return (

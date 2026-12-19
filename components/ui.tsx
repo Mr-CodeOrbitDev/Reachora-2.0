@@ -34,6 +34,12 @@ const P: Record<string, string> = {
   trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+  bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  backspace: '<path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/>',
+  restore: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
 };
 export function Icon({ n, size = 20, className }: { n: string; size?: number; className?: string }) {
@@ -175,11 +181,18 @@ export function Ring({ pct, size = 132, stroke = 12, children }: { pct: number; 
     </div>
   );
 }
+export function statusTone(status: string): "ok" | "bad" | "warn" | "pause" | "idle" {
+  if (status === "ACTIVE") return "ok";
+  if (["DISAPPROVED", "WITH_ISSUES"].includes(status)) return "bad";
+  if (["IN_PROCESS", "PENDING_REVIEW"].includes(status)) return "warn";
+  if (["PAUSED", "CAMPAIGN_PAUSED", "ADSET_PAUSED"].includes(status)) return "pause";
+  return "idle";
+}
 export function StatusChip({ status }: { status: string }) {
   const { t } = useI18n();
-  const tone = status === "ACTIVE" ? "ok" : ["DISAPPROVED", "WITH_ISSUES"].includes(status) ? "bad" : ["IN_PROCESS", "PENDING_REVIEW"].includes(status) ? "warn" : "idle";
-  const bg = { ok: "bg-ok/10 text-[#067647]", bad: "bg-bad/10 text-[#b42318]", warn: "bg-amber/15 text-[#b54708]", idle: "bg-canvas text-ink-soft" }[tone];
-  const dot = { ok: "animate-dot bg-ok", bad: "bg-bad", warn: "bg-amber", idle: "bg-ink-mute" }[tone];
+  const tone = statusTone(status);
+  const bg = { ok: "bg-ok/10 text-[#067647]", bad: "bg-bad/10 text-[#b42318]", warn: "bg-azure/10 text-azure", pause: "bg-amber/15 text-[#b54708]", idle: "bg-canvas text-ink-soft" }[tone];
+  const dot = { ok: "animate-dot bg-ok", bad: "bg-bad", warn: "bg-azure", pause: "bg-amber", idle: "bg-ink-mute" }[tone];
   const label = t("st." + status);
   return <span className={cx("chip", bg)}><span className={cx("h-1.5 w-1.5 rounded-full", dot)} />{label.startsWith("st.") ? status : label}</span>;
 }
