@@ -4,6 +4,8 @@ import { useAccount } from "@/components/Shell";
 import { useApi, errc } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useRecs } from "@/lib/recs";
+import { useHealth } from "@/lib/health";
+import DailySummary from "@/components/DailySummary";
 import CampaignCards from "@/components/CampaignCards";
 import DashSlider from "@/components/DashSlider";
 import Alerts from "@/components/Alerts";
@@ -18,7 +20,8 @@ export default function Dashboard() {
   const tot = d?.totals || { budget: 0, spent: 0, remaining: 0 };
   const pct = tot.budget > 0 ? Math.min(100, (tot.spent / tot.budget) * 100) : 0;
   // Archived campaigns stay out of the dashboard.
-  const all: any[] = ((d?.campaigns || []) as any[]).filter((c) => c.status !== "ARCHIVED");
+  const health = useHealth(account);
+  const all: any[] = ((d?.campaigns || []) as any[]).filter((c) => c.status !== "ARCHIVED").map((c) => ({ ...c, health: health[c.id] }));
   const top = [...all].sort((a: any, b: any) => b.spent - a.spent).slice(0, 5);
   const acc = accounts.find((a) => a.id === account);
   const recs = useRecs(account, !acc || acc.account_status === undefined || acc.account_status === 1, all, t);
@@ -37,6 +40,8 @@ export default function Dashboard() {
           <Icon n="chevron-right" size={18} className="text-ink-mute" />
         </Link>
       )}
+
+      <DailySummary />
 
       <Alerts campaigns={all} />
 

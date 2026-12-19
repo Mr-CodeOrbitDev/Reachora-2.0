@@ -6,15 +6,21 @@ import { useI18n } from "@/lib/i18n";
 import { Field, Icon, PageHead, Segmented, Sheet, Switch } from "@/components/ui";
 import { PinPad, clearPin, hasPin, savePin } from "@/components/AppLock";
 import { getTheme, setTheme, type Theme } from "@/lib/theme";
+import { exportAll, importAll, KEYS } from "@/lib/store";
+import BackupSheet from "@/components/BackupSheet";
+import Link from "next/link";
 
 export default function Settings() {
-  const { accounts, account } = useAccount();
+  const { accounts, account, pick, client, setClient } = useAccount();
   const { t, lang, setLang, rate, setRate } = useI18n();
   const me = useApi("/api/meta/me");
   const pages = useApi("/api/meta/pages");
+  const perms = useApi("/api/meta/permissions");
+  const [backup, setBackup] = useState(false);
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
   useEffect(() => { try { setPrefs(JSON.parse(localStorage.getItem("reachora_prefs") || "{}")); } catch {} }, []);
-  const flip = (k: string) => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); try { localStorage.setItem("reachora_prefs", JSON.stringify(n)); } catch {} };
+  const isOn = (k: string) => prefs[k] !== false; // alerts and summaries are on unless switched off
+  const flip = (k: string) => { const n = { ...prefs, [k]: !isOn(k) }; setPrefs(n); try { localStorage.setItem("reachora_prefs", JSON.stringify(n)); } catch {} };
   const [theme, setThemeState] = useState<Theme>("system");
   const [lockOn, setLockOn] = useState(false);
   const [step, setStep] = useState<"" | "first" | "again">("");
@@ -44,6 +50,22 @@ export default function Settings() {
           </div>
         </section>
 
+        <section className="card space-y-3 p-5">
+          <h2 className="text-base font-bold">{t("s.perms")}</h2>
+          <ul className="space-y-2 text-sm">
+            {([["pages_manage_posts", "s.p_post"], ["pages_manage_engagement", "s.p_comment"], ["pages_messaging", "s.p_msg"], ["ads_management", "s.p_ads"]] as const).map(([k, label]) => {
+              const on = ((perms.data?.granted || []) as string[]).includes(k);
+              return <li key={k} className="flex items-center justify-between gap-3"><span>{t(label)}</span><span className={`chip ${on ? "bg-ok/10 text-[#067647]" : "bg-canvas text-ink-soft"}`}>{perms.data ? (on ? t("s.on") : t("s.off")) : "…"}</span></li>;
+            })}
+          </ul>
+          <a href="/api/auth/meta/login?scope=full" className="btn btn-ghost btn-sm w-full">{t("perm.btn")}</a>
+        </section>
+
+        <section className="card space-y-3 p-5">
+          <h2 className="flex items-center gap-2 text-base font-bold"><Icon n="eye" size={18} className="text-ink-soft" />{t("client.title")}</h2>
+          <Switch checked={client} onChange={(v) => { if (v) { setClient(true); } else setClient(false); }} label={t("client.on")} hint={t("client.hint")} />
+        </section>
+
         <section className="card space-y-4 p-5">
           <h2 className="text-base font-bold">{t("s.theme")}</h2>
           <Segmented value={theme} onChange={pickTheme} options={[["system", t("s.th.sys")], ["light", t("s.th.light")], ["dark", t("s.th.dark")]]} />
@@ -65,12 +87,12 @@ export default function Settings() {
           {accounts.length === 0 && <p className="py-4 text-sm text-ink-mute">{t("s.noaccounts")}</p>}
           <ul className="divide-y divide-line">
             {accounts.map((a) => (
-              <li key={a.id} className="flex items-center gap-3 py-3.5">
+              <li key={a.id}><button type="button" onClick={() => pick(a.id)} className="flex w-full items-center gap-3 py-3.5 text-left transition-colors hover:bg-canvas/60">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-canvas text-sm font-bold text-ink-soft">{a.name.trim().charAt(0).toUpperCase()}</span>
                 <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-semibold">{a.name}</p><p className="truncate text-xs text-ink-mute">{a.id}</p></div>
                 {a.id === account && <span className="chip bg-azure/10 text-azure"><Icon n="check" size={13} /></span>}
                 <span className="chip bg-canvas text-ink-soft">{a.currency}</span>
-              </li>
+              </button></li>
             ))}
           </ul>
         </section>
@@ -80,7 +102,7 @@ export default function Settings() {
           {pageList.length === 0 && <p className="py-4 text-sm text-ink-mute">{pages.error || t("s.nopages")}</p>}
           <ul className="divide-y divide-line">
             {pageList.map((p: any) => (
-              <li key={p.id} className="py-3.5"><p className="break-words text-[15px] font-semibold">{p.name}</p><p className="text-xs text-ink-mute">{p.id}</p></li>
+              <li key={p.id}><Link href={`/pages/${p.id}`} className="flex items-center gap-3 py-3.5 transition-colors hover:bg-canvas/60"><div className="min-w-0 flex-1"><p className="break-words text-[15px] font-semibold">{p.name}</p><p className="text-xs text-ink-mute">{p.id}</p></div><Icon n="chevron-right" size={18} className="shrink-0 text-ink-mute" /></Link></li>
             ))}
           </ul>
         </section>
@@ -88,7 +110,7 @@ export default function Settings() {
         <section className="card p-5">
           <h2 className="mb-2 text-base font-bold">{t("s.notif")}</h2>
           <div className="divide-y divide-line">
-            {([["ad_status", "s.n1"], ["low_balance", "s.n2"], ["weekly", "s.n3"]] as const).map(([k, label]) => <div key={k} className="py-2.5"><Switch checked={!!prefs[k]} onChange={() => flip(k)} label={t(label)} /></div>)}
+            {([["ad_status", "s.n1"], ["low_balance", "s.n2"], ["weekly", "s.n3"], ["daily", "s.n4"]] as const).map(([k, label]) => <div key={k} className="py-2.5"><Switch checked={isOn(k)} onChange={() => flip(k)} label={t(label)} /></div>)}
           </div>
           <p className="mt-2 text-xs text-ink-mute">{t("s.device")}</p>
         </section>
@@ -99,6 +121,17 @@ export default function Settings() {
           <a className="btn btn-ghost btn-sm mt-3" href="https://business.facebook.com/settings/people" target="_blank" rel="noreferrer">{t("s.teamlink")}<Icon n="external" size={15} /></a>
         </section>
       </div>
+
+      <section className="card mt-5 space-y-3 p-5">
+        <h2 className="text-base font-bold">{t("s.data")}</h2>
+        <p className="text-sm text-ink-soft">{t("s.datahint")}</p>
+        <div className="grid grid-cols-2 gap-3">
+          <button className="btn btn-ghost btn-sm" onClick={() => setBackup(true)}><Icon n="download" size={16} />{t("s.backup")}</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => { try { localStorage.removeItem(KEYS.onboarded); } catch {} window.dispatchEvent(new Event("reachora:guide")); }}><Icon n="info" size={16} />{t("s.guide")}</button>
+        </div>
+      </section>
+
+      <BackupSheet open={backup} onClose={() => setBackup(false)} title={t("s.backup")} filename="reachora-backup.json" getText={exportAll} onRestore={(text) => { const n = importAll(text); setTimeout(() => window.location.reload(), 900); return `${n} ${t("bk.restored")}`; }} />
 
       <Sheet open={!!step} onClose={() => { setStep(""); setFirst(""); }} title={t("s.lock")}>
         <PinPad title={step === "again" ? t("s.lockagain") : t("s.lockset")} error={lockErr} onDone={onPin} />

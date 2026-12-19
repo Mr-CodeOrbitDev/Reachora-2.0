@@ -4,13 +4,16 @@ import { useState } from "react";
 import { api, cx } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import Money from "@/components/Money";
+import { useAccount } from "@/components/Shell";
 import { useUndo } from "@/components/Undo";
+import { KEYS, useLocal, type Notes } from "@/lib/store";
+import type { Health } from "@/lib/health";
 import { Empty, Icon, Sheet, StatusChip, statusTone } from "@/components/ui";
 
 export type Row = {
   id: string; name: string; status: string; objective: string; budgetType: "daily" | "lifetime";
   budget: number; dailyBudget: number; spent: number; remaining: number;
-  days: number | null; ongoing: boolean; ended?: boolean; image: string | null; pageName: string | null;
+  days: number | null; ongoing: boolean; ended?: boolean; image: string | null; pageName: string | null; health?: Health;
 };
 
 // Left edge color shows the state at a glance: green running, yellow paused, red problem, grey archived or ended.
@@ -31,6 +34,11 @@ function Card({ r, onChanged, detail }: { r: Row; onChanged: () => void; detail:
   const [err, setErr] = useState("");
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const { client } = useAccount();
+  const [notes, setNotes] = useLocal<Notes>(KEYS.notes, {});
+  const [noteSheet, setNoteSheet] = useState(false);
+  const [draft, setDraft] = useState({ client: "", note: "" });
+  const mine = notes[r.id];
 
   const archived = r.status === "ARCHIVED";
   const active = r.status === "ACTIVE";
@@ -70,13 +78,15 @@ function Card({ r, onChanged, detail }: { r: Row; onChanged: () => void; detail:
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 break-words text-[15px] font-bold leading-snug">{r.name}</h3>
           <p className="truncate text-xs text-ink-soft">{r.pageName || t("c.noimg")}</p>
+          {(mine?.client || mine?.note) && <p className="mt-0.5 line-clamp-2 break-words text-xs font-medium text-azure">{mine.client ? `👤 ${mine.client}` : ""}{mine.client && mine.note ? " · " : ""}{mine.note}</p>}
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <StatusChip status={r.status} />
             {ended && <span className="chip bg-canvas text-ink-soft">{t("c.ended")}</span>}
+            {!ended && active && r.health && <span className={cx("chip", r.health === "good" ? "bg-ok/10 text-[#067647]" : r.health === "high" ? "bg-bad/10 text-[#b42318]" : "bg-canvas text-ink-soft")}>{t(`h.${r.health}`)}</span>}
             <span className="text-xs text-ink-mute">{r.objective.replace("OUTCOME_", "").toLowerCase().replace(/^./, (c) => c.toUpperCase())}</span>
           </div>
         </div>
-        <button type="button" aria-label={t("c.more")} onClick={() => setMenu(true)} className="-mr-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-canvas"><Icon n="more" size={20} /></button>
+        {!client && <button type="button" aria-label={t("c.more")} onClick={() => setMenu(true)} className="-mr-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-canvas"><Icon n="more" size={20} /></button>}
       </div>
 
       <div className="px-3.5 pb-3">
@@ -95,7 +105,7 @@ function Card({ r, onChanged, detail }: { r: Row; onChanged: () => void; detail:
 
       <div className="space-y-2.5 border-t border-line bg-canvas/50 p-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          {archived
+          {client ? null : archived
             ? <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => act(() => manage("restore", [r.id], "PAUSED"), t("u.restored"), () => manage("archive", [r.id]))}><Icon n="restore" size={16} />{t("c.restore")}</button>
             : <>
                 {canToggle && <button className={cx("btn btn-sm", active ? "btn-ghost" : "btn-primary")} disabled={busy} onClick={toggle}><Icon n={active ? "pause" : "play"} size={16} />{active ? t("c.pause") : t("c.resume")}</button>}
@@ -120,11 +130,22 @@ function Card({ r, onChanged, detail }: { r: Row; onChanged: () => void; detail:
 
       <Sheet open={menu} onClose={() => setMenu(false)} title={r.name.length > 34 ? r.name.slice(0, 34) + "…" : r.name}>
         <ul className="py-1">
+          <li><button className={menuItem} onClick={() => { setDraft({ client: mine?.client || "", note: mine?.note || "" }); setMenu(false); setNoteSheet(true); }}><Icon n="note" size={20} className="text-ink-soft" />{t("c.note")}</button></li>
+          <li><a className={menuItem} href={`https://business.facebook.com/adsmanager/manage/campaigns?selected_campaign_ids=${r.id}`} target="_blank" rel="noreferrer" onClick={() => setMenu(false)}><Icon n="external" size={20} className="text-ink-soft" />{t("c.adsmanager")}</a></li>
           {!archived && <li><button className={menuItem} onClick={() => open("extend")}><Icon n="clock" size={20} className="text-ink-soft" />{t("c.extend")}</button></li>}
           <li><button className={menuItem} disabled={busy} onClick={() => act(() => manage("duplicate", [r.id]), t("u.duped"))}><Icon n="copy" size={20} className="text-ink-soft" />{t("c.dup")}</button></li>
           {!archived && <li><button className={menuItem} disabled={busy} onClick={() => act(() => manage("archive", [r.id]), t("u.archived"), () => manage("restore", [r.id], prev))}><Icon n="archive" size={20} className="text-ink-soft" />{t("c.archive")}</button></li>}
           <li><button className={cx(menuItem, "text-bad")} onClick={() => { setMenu(false); setConfirm(true); }}><Icon n="trash" size={20} />{t("c.delete")}</button></li>
         </ul>
+      </Sheet>
+
+      <Sheet open={noteSheet} onClose={() => setNoteSheet(false)} title={t("c.note")}>
+        <div className="space-y-4 px-2 pb-2 pt-1">
+          <label className="block"><span className="label">{t("c.noteclient")}</span><input className="field" value={draft.client} onChange={(e) => setDraft({ ...draft, client: e.target.value })} /></label>
+          <label className="block"><span className="label">{t("c.notetext")}</span><textarea className="field" rows={4} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} /></label>
+          <p className="hint">{t("c.notehint")}</p>
+          <div className="grid grid-cols-2 gap-3"><button className="btn btn-ghost" onClick={() => setNoteSheet(false)}>{t("c.cancel")}</button><button className="btn btn-primary" onClick={() => { setNotes((n) => { const next = { ...n }; if (draft.client.trim() || draft.note.trim()) next[r.id] = { client: draft.client.trim(), note: draft.note.trim() }; else delete next[r.id]; return next; }); setNoteSheet(false); undo(t("c.notesaved")); }}>{t("c.save")}</button></div>
+        </div>
       </Sheet>
 
       <Sheet open={confirm} onClose={() => setConfirm(false)} title={t("c.delq")}>

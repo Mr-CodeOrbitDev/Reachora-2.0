@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
+import { X_BN, X_EN } from "@/lib/i18n-extra";
 type Lang = "en" | "bn";
 const D: Record<Lang, Record<string, string>> = {
   en: {
@@ -170,6 +171,6 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const setLang = (l: Lang) => { setL(l); try { localStorage.setItem("reachora_lang", l); } catch {} };
   const setRate = (n: number) => { setR(n); try { if (n > 0) localStorage.setItem("reachora_rate", String(n)); } catch {} };
-  const t = (k: string) => D[lang][k] || D.en[k] || k;
+  const t = (k: string) => D[lang][k] || (lang === "bn" ? X_BN[k] : X_EN[k]) || D.en[k] || X_EN[k] || k;
   return <I.Provider value={{ lang, setLang, rate, setRate, t }}>{children}</I.Provider>;
 }

@@ -5,19 +5,25 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { I18nProvider, useI18n } from "@/lib/i18n";
 import { cx } from "@/lib/api";
 import { Icon, Sheet } from "@/components/ui";
-import AppLock from "@/components/AppLock";
+import Onboarding from "@/components/Onboarding";
+import { KEYS, useLocal } from "@/lib/store";
+import AppLock, { PinPad, hasPin, hashPin } from "@/components/AppLock";
 import { UndoProvider } from "@/components/Undo";
 
-export type Acc = { id: string; name: string; currency: string; account_status?: number };
-const Ctx = createContext<{ accounts: Acc[]; account: string; currency: string }>({ accounts: [], account: "", currency: "USD" });
+export type Acc = { id: string; name: string; currency: string; account_status?: number; amount_spent?: string; balance?: string };
+// client = "Client view": a read-only mode for showing results to someone else.
+const Ctx = createContext<{ accounts: Acc[]; account: string; currency: string; pick: (id: string) => void; client: boolean; setClient: (v: boolean) => void }>({ accounts: [], account: "", currency: "USD", pick: () => {}, client: false, setClient: () => {} });
 export const useAccount = () => useContext(Ctx);
 
 const GROUPS: { title: string; items: [string, string, string][] }[] = [
   { title: "nav.g.ads", items: [["nav.dashboard", "/dashboard", "dashboard"], ["nav.campaigns", "/campaigns", "campaigns"], ["nav.boost", "/boost", "boost"], ["nav.recs", "/recommendations", "bulb"], ["nav.audiences", "/audiences", "audiences"], ["nav.creatives", "/creatives", "creatives"]] },
-  { title: "nav.g.manage", items: [["nav.reports", "/reports", "reports"], ["nav.billing", "/billing", "billing"], ["nav.tools", "/tools", "tools"]] },
+  { title: "nav.g.page", items: [["nav.pages", "/pages", "pages"], ["nav.templates", "/templates", "message"]] },
+  { title: "nav.g.manage", items: [["nav.reports", "/reports", "reports"], ["nav.rules", "/rules", "bot"], ["nav.accounts", "/accounts", "wallet"], ["nav.billing", "/billing", "billing"], ["nav.tools", "/tools", "tools"]] },
   { title: "nav.g.account", items: [["nav.settings", "/settings", "settings"], ["nav.support", "/support", "support"]] },
 ];
 const TABS: [string, string, string][] = [["nav.dashboard", "/dashboard", "dashboard"], ["nav.campaigns", "/campaigns", "campaigns"], ["nav.boost", "/boost", "boost"], ["nav.reports", "/reports", "reports"]];
+// In Client view only these screens are available.
+const CLIENT_OK = ["/dashboard", "/campaigns", "/reports", "/recommendations", "/accounts", "/support"];
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   return <I18nProvider><UndoProvider><AppLock><Inner>{children}</Inner></AppLock></UndoProvider></I18nProvider>;
@@ -33,6 +39,9 @@ function Inner({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState("");
   const [online, setOnline] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [client, setClient] = useLocal<boolean>(KEYS.client, false);
+  const [exitAsk, setExitAsk] = useState(false);
+  const [exitErr, setExitErr] = useState("");
 
   // If the Facebook session is missing or expired, send the person to reconnect (once per two minutes, to avoid loops).
   const needLogin = (msg: string) => {
@@ -81,10 +90,17 @@ function Inner({ children }: { children: React.ReactNode }) {
   const cur = accounts.find((a) => a.id === account);
   const currency = cur?.currency || "USD";
   const isOn = (href: string) => path === href || path.startsWith(href + "/");
+  const allowed = (href: string) => !client || CLIENT_OK.includes(href);
+  const blocked = client && !CLIENT_OK.some((h) => path === h || (path.startsWith(h + "/") && !path.startsWith("/campaigns/new")));
+  const tryExit = () => { if (hasPin()) { setExitErr(""); setExitAsk(true); } else setClient(false); };
+  const checkExit = async (pin: string) => {
+    let saved = ""; try { saved = localStorage.getItem("reachora_pin") || ""; } catch {}
+    if (saved && (await hashPin(pin)) === saved) { setExitAsk(false); setClient(false); } else setExitErr(t("lock.wrong"));
+  };
 
   const NavList = ({ onNav }: { onNav?: () => void }) => (
     <nav className="flex-1 space-y-6 overflow-y-auto px-4 pb-4">
-      {GROUPS.map((g) => (
+      {GROUPS.map((g) => ({ ...g, items: g.items.filter(([, href]) => allowed(href)) })).filter((g) => g.items.length > 0).map((g) => (
         <div key={g.title}>
           <p className="mb-2 px-3 text-xs font-semibold text-white/45">{t(g.title)}</p>
           <ul className="space-y-1">
@@ -115,7 +131,7 @@ function Inner({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <Ctx.Provider value={{ accounts, account, currency }}>
+    <Ctx.Provider value={{ accounts, account, currency, pick, client, setClient }}>
       <div className="min-h-screen md:pl-72">
         {/* Desktop sidebar */}
         <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col bg-navy md:flex"><Brand /><NavList /><Logout /></aside>
@@ -135,6 +151,7 @@ function Inner({ children }: { children: React.ReactNode }) {
         <div className="sticky top-0 z-30">
           {!online && <div className="flex items-center justify-center gap-2 bg-amber px-4 py-2 text-center text-sm font-semibold text-white"><Icon n="alert" size={16} />{t("offline")}</div>}
           {refreshing && <div className="bg-azure px-4 py-1.5 text-center text-xs font-semibold text-white">{t("refreshing")}</div>}
+          {client && <div className="flex items-center justify-between gap-3 bg-navy px-4 py-2 text-xs font-semibold text-white"><span className="flex items-center gap-2"><Icon n="eye" size={15} />{t("client.banner")}</span><button onClick={tryExit} className="min-h-[32px] rounded-lg bg-white/15 px-3 font-bold">{t("client.exit")}</button></div>}
           <header className="flex items-center gap-2.5 border-b border-line bg-white/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur md:px-8">
             <button onClick={() => setOpen(true)} aria-label={t("menu")} className="grid h-12 w-12 shrink-0 place-items-center rounded-ctl border border-line bg-white md:hidden"><Icon n="menu" /></button>
             <button onClick={() => accounts.length && setPickAcc(true)} aria-label={t("acc.pick")} className="flex min-h-[48px] min-w-0 flex-1 items-center gap-3 rounded-ctl border border-line bg-white px-3 text-left transition-colors hover:bg-canvas md:max-w-sm md:flex-none md:pr-4">
@@ -155,13 +172,13 @@ function Inner({ children }: { children: React.ReactNode }) {
               {error.includes("Not connected") && <a href="/api/auth/meta/login" className="font-bold underline">{t("connect")}</a>}
             </div>
           )}
-          <div key={path} className="page-in space-y-6">{children}</div>
+          <div key={path} className="page-in space-y-6 print:space-y-3">{blocked ? <div className="card space-y-3 p-6 text-center"><p className="text-sm text-ink-soft">{t("client.blocked")}</p><Link href="/dashboard" className="btn btn-primary btn-sm">{t("nav.dashboard")}</Link></div> : children}</div>
         </main>
 
         {/* Mobile tab bar */}
         <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-          <ul className="mx-auto grid max-w-md grid-cols-5">
-            {TABS.map(([key, href, icon]) => {
+          <ul className={cx("mx-auto grid max-w-md", client ? "grid-cols-4" : "grid-cols-5")}>
+            {TABS.filter(([, href]) => allowed(href)).map(([key, href, icon]) => {
               const on = isOn(href); const hero = href === "/boost";
               return (
                 <li key={href}>
@@ -191,7 +208,13 @@ function Inner({ children }: { children: React.ReactNode }) {
               </li>
             ))}
           </ul>
+          {allowed("/accounts") && <div className="px-2 pb-2"><Link href="/accounts" onClick={() => setPickAcc(false)} className="btn btn-ghost btn-sm w-full">{t("ac.all")}</Link></div>}
         </Sheet>
+
+        <Sheet open={exitAsk} onClose={() => setExitAsk(false)} title={t("client.exit")}>
+          <PinPad title={t("lock.title")} error={exitErr} onDone={checkExit} />
+        </Sheet>
+        {!client && <Onboarding />}
       </div>
     </Ctx.Provider>
   );

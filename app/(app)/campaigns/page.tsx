@@ -7,6 +7,8 @@ import { useI18n } from "@/lib/i18n";
 import CampaignCards, { type Row } from "@/components/CampaignCards";
 import { CardsSkeleton } from "@/components/Skeleton";
 import { useUndo } from "@/components/Undo";
+import { useHealth } from "@/lib/health";
+import { KEYS, useLocal, type Notes } from "@/lib/store";
 import { Empty, Icon, PageHead, Sheet } from "@/components/ui";
 
 type Filter = "all" | "active" | "paused" | "ended" | "archived";
@@ -32,13 +34,15 @@ export default function Campaigns() {
   const [bulk, setBulk] = useState<"" | "pause" | "resume">("");
   const [busy, setBusy] = useState(false);
 
-  const rows: Row[] = data?.campaigns || [];
+  const health = useHealth(account);
+  const [notes] = useLocal<Notes>(KEYS.notes, {});
+  const rows: Row[] = useMemo(() => ((data?.campaigns || []) as Row[]).map((r) => ({ ...r, health: health[r.id] })), [data, health]);
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f, rows.filter((r) => match(f, r)).length])) as Record<Filter, number>, [rows]);
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
-    const list = rows.filter((r) => match(filter, r) && (!term || r.name.toLowerCase().includes(term)));
+    const list = rows.filter((r) => match(filter, r) && (!term || r.name.toLowerCase().includes(term) || `${notes[r.id]?.client || ""} ${notes[r.id]?.note || ""}`.toLowerCase().includes(term)));
     return list.sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : sort === "budget" ? b.budget - a.budget : b.spent - a.spent);
-  }, [rows, q, filter, sort]);
+  }, [rows, q, filter, sort, notes]);
 
   // Pause all active / resume all paused campaigns, with Undo.
   const runBulk = async () => {

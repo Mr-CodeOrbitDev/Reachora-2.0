@@ -10,3 +10,5 @@ export const POST = handler(async ({ token, req }) => {
   if (hashes.length) await graph(`/${a.id}/users`, token, { method: "POST", params: { payload: JSON.stringify({ schema: "EMAIL_SHA256", data: hashes }) } });
   return { id: a.id, uploaded: hashes.length };
 });
+
+export const DELETE = handler(({ token, q }) => graph(`/${q.get("id")}`, token, { method: "DELETE" }));

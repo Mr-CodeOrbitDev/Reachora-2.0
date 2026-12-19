@@ -8,3 +8,5 @@ export const POST = handler(async ({ token, req }) => {
   const img: any = Object.values(r.images)[0];
   return { hash: img.hash, url: img.url };
 });
+
+export const DELETE = handler(({ token, q }) => graph(`/${q.get("account")}/adimages`, token, { method: "DELETE", params: { hash: String(q.get("hash") || "") } }));

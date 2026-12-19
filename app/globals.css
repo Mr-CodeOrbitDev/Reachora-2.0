@@ -75,3 +75,12 @@ button, a, summary, label { touch-action: manipulation; }
 .dark .alert-ok { color: #47cd89; }
 .dark .alert-warn { color: #fdb022; }
 .dark .bg-navy.shadow-pop { box-shadow: 0 0 0 1px rgb(255 255 255 / .08), 0 20px 50px -12px rgb(0 0 0 / .6); }
+
+/* Print / save as PDF: only the report, no menus or buttons. */
+@media print {
+  header, nav, aside, .no-print { display: none !important; }
+  .md\:pl-72 { padding-left: 0 !important; }
+  main { max-width: none !important; padding: 0 !important; }
+  body { background: #fff; }
+  .card { box-shadow: none; break-inside: avoid; }
+}
