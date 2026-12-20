@@ -112,6 +112,15 @@ const T: [string, string, string][] = [
   ["pg.recent", "Recent posts", "সাম্প্রতিক পোস্ট"], ["pg.tipsched", "Save time by planning ahead with scheduled posts.", "শিডিউল পোস্ট দিয়ে আগে থেকে পরিকল্পনা করে সময় বাঁচান।"],
   ["pg.seemore", "See more", "আরও দেখুন"], ["pg.seeless", "See less", "কম দেখুন"], ["pg.shares", "Shares", "শেয়ার"],
   ["pg.details", "See details and comments", "বিস্তারিত ও কমেন্ট দেখুন"], ["pg.boostpost", "Boost post", "বুস্ট করুন"],
+  // phone notifications and permission screen
+  ["n.gate.title", "Never miss what matters", "গুরুত্বপূর্ণ কিছু আর মিস করবেন না"], ["n.gate.sub", "Allow notifications so Reachora can tell you the moment something needs you.", "দরকারি মুহূর্তেই যেন Reachora আপনাকে জানাতে পারে, তাই নোটিফিকেশনের অনুমতি দিন।"],
+  ["n.gate.b1", "New Messenger messages on your Pages", "আপনার পেজে নতুন Messenger মেসেজ"], ["n.gate.b2", "Ads that are rejected or need attention", "বিজ্ঞাপন বাতিল হলে বা নজর দরকার হলে"], ["n.gate.b3", "Warning when your ad balance runs low", "অ্যাড ব্যালেন্স কমে গেলে সতর্কতা"],
+  ["n.allow", "Allow notifications", "নোটিফিকেশন চালু করুন"], ["n.later", "Not now", "এখন নয়"], ["n.ok", "Got it", "বুঝেছি"], ["n.enabled", "Notifications are on", "নোটিফিকেশন চালু হয়েছে"],
+  ["n.denied.title", "Notifications are blocked", "নোটিফিকেশন বন্ধ করা আছে"], ["n.denied.sub", "Open your phone Settings, then Apps, Reachora, Notifications, and turn them on.", "ফোনের Settings → Apps → Reachora → Notifications-এ গিয়ে চালু করুন।"],
+  ["n.newmsg", "New message", "নতুন মেসেজ"], ["n.status", "Phone notifications", "ফোন নোটিফিকেশন"], ["n.on", "On", "চালু"], ["n.off", "Off", "বন্ধ"], ["n.blocked", "Blocked", "বন্ধ করা"],
+  ["n.msgs", "New Messenger messages", "নতুন Messenger মেসেজ"], ["n.alerts", "Rejected ads and low balance", "বাতিল বিজ্ঞাপন ও কম ব্যালেন্স"], ["n.test", "Send a test notification", "টেস্ট নোটিফিকেশন পাঠান"],
+  ["n.testbody", "It works! Your alerts will look like this.", "কাজ করছে! আপনার নোটিফিকেশন এভাবেই আসবে।"], ["n.unsupported", "This device does not support notifications.", "এই ডিভাইসে নোটিফিকেশন সাপোর্ট করে না।"],
+  ["n.note", "Alerts arrive while the app is open or was just used. Alerts with the app fully closed need a push server.", "অ্যাপ খোলা থাকলে বা একটু আগে ব্যবহার করলে নোটিফিকেশন আসে। অ্যাপ পুরো বন্ধ থাকলে পাঠাতে পুশ সার্ভার লাগে।"],
 ];
 export const X_EN: Record<string, string> = Object.fromEntries(T.map(([k, e]) => [k, e]));
 export const X_BN: Record<string, string> = Object.fromEntries(T.map(([k, , b]) => [k, b]));

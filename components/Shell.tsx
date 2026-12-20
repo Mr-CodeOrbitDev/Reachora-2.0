@@ -6,6 +6,8 @@ import { I18nProvider, useI18n } from "@/lib/i18n";
 import { cx } from "@/lib/api";
 import { Icon, Sheet } from "@/components/ui";
 import Onboarding from "@/components/Onboarding";
+import PermissionGate from "@/components/PermissionGate";
+import NotifyWatcher from "@/components/NotifyWatcher";
 import { KEYS, useLocal } from "@/lib/store";
 import AppLock, { PinPad, hasPin, hashPin } from "@/components/AppLock";
 import { UndoProvider } from "@/components/Undo";
@@ -214,7 +216,7 @@ function Inner({ children }: { children: React.ReactNode }) {
         <Sheet open={exitAsk} onClose={() => setExitAsk(false)} title={t("client.exit")}>
           <PinPad title={t("lock.title")} error={exitErr} onDone={checkExit} />
         </Sheet>
-        {!client && <Onboarding />}
+        {!client && <><Onboarding /><PermissionGate /><NotifyWatcher account={account} /></>}
       </div>
     </Ctx.Provider>
   );

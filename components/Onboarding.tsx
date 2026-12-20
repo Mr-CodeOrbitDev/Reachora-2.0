@@ -17,7 +17,7 @@ export default function Onboarding() {
     window.addEventListener("reachora:guide", h);
     return () => window.removeEventListener("reachora:guide", h);
   }, []);
-  const close = () => { try { localStorage.setItem(KEYS.onboarded, "1"); } catch {} setOpen(false); };
+  const close = () => { try { localStorage.setItem(KEYS.onboarded, "1"); } catch {} setOpen(false); window.dispatchEvent(new Event("reachora:onboarded")); };
   const [icon, key] = SLIDES[i];
   return (
     <Sheet open={open} onClose={close} title={t("ob.title")}>

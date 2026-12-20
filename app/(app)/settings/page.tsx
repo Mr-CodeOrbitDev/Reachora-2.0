@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useAccount } from "@/components/Shell";
 import { useApi } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import NotifySettings from "@/components/NotifySettings";
 import { Field, Icon, PageHead, Segmented, Sheet, Switch } from "@/components/ui";
 import { PinPad, clearPin, hasPin, savePin } from "@/components/AppLock";
 import { getTheme, setTheme, type Theme } from "@/lib/theme";
@@ -106,6 +107,8 @@ export default function Settings() {
             ))}
           </ul>
         </section>
+
+        <NotifySettings isOn={isOn} flip={flip} />
 
         <section className="card p-5">
           <h2 className="mb-2 text-base font-bold">{t("s.notif")}</h2>
