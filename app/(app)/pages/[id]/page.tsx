@@ -6,7 +6,7 @@ import { api, cx, useApi } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import ErrorBox from "@/components/ErrorBox";
 import PermBanner from "@/components/PermBanner";
-import { type PagePost } from "@/components/PostMedia";
+import { FeedMedia, type PagePost } from "@/components/PostMedia";
 import { Skeleton } from "@/components/Skeleton";
 import { Empty, Icon } from "@/components/ui";
 
@@ -177,6 +177,7 @@ function PostCard({ p, pageId, pg, tab, when, hot }: { p: PagePost; pageId: stri
   const href = `/pages/${pageId}/post/${encodeURIComponent(p.id)}`;
   const long = (p.message || "").length > 140;
   const hasText = !!(p.message || "").trim();
+  const hasMedia = !!p.picture || (p.type === "video" && !!p.videoId);
   return (
     <article className="card overflow-hidden">
       <div className="flex items-center gap-2.5 px-3.5 pt-3.5">
@@ -189,21 +190,16 @@ function PostCard({ p, pageId, pg, tab, when, hot }: { p: PagePost; pageId: stri
       </div>
 
       {/* A post with only a photo or video has no text: show nothing instead of a "(photo or video)" placeholder. */}
-      {(hasText || !p.picture) && (
+      {(hasText || !hasMedia) && (
         <div className="px-3.5 pb-2.5 pt-2.5">
           <p className={cx("whitespace-pre-line break-words text-[14px] leading-snug", !hasText && "italic text-ink-mute", !full && "line-clamp-4")}>{hasText ? p.message : t("pg.nomsg")}</p>
           {long && <button onClick={() => setFull(!full)} className="mt-0.5 text-[13px] font-semibold text-ink-soft">{full ? t("pg.seeless") : t("pg.seemore")}</button>}
         </div>
       )}
-      {!hasText && p.picture && <div className="h-2.5" />}
+      {!hasText && hasMedia && <div className="h-2.5" />}
 
-      {p.picture && (
-        <Link href={href} className="relative block w-full bg-canvas">
-          <img src={p.picture} alt="" loading="lazy" referrerPolicy="no-referrer" className={cx("w-full object-cover", p.type === "video" ? "aspect-video" : "max-h-[460px]")} />
-          {p.type === "video" && <span className="absolute inset-0 grid place-items-center bg-black/20"><span className="grid h-16 w-16 place-items-center rounded-full bg-black/55 text-white"><Icon n="play" size={28} /></span></span>}
-          {p.images.length > 1 && <span className="chip absolute right-2.5 top-2.5 bg-black/55 text-white"><Icon n="creatives" size={13} />{p.images.length}</span>}
-        </Link>
-      )}
+      {/* Photo or video at its original ratio; videos autoplay (muted) while on screen */}
+      <FeedMedia page={pageId} post={p} href={href} />
 
       <div className="flex items-center justify-between gap-3 px-3.5 py-3 text-[13px] text-ink-soft">
         <span className="flex items-center gap-1.5 font-semibold text-ink"><span className="grid h-5 w-5 place-items-center rounded-full bg-azure text-white"><Icon n="thumb" size={11} /></span>{compact(p.reactions)}</span>
