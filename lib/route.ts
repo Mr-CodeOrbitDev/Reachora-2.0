@@ -7,18 +7,19 @@ export const fail = (e: any) => {
 };
 
 // Ids end up inside Meta API paths, so they must look like ids (no slashes, question marks, spaces and so on).
-const ID_KEYS = ["account", "id", "page", "pageId", "postId", "campaignId", "adsetId"];
+const QUERY_KEYS = ["account", "id", "page", "pageId", "postId", "campaignId", "adsetId", "post", "comment", "conv"];
+const BODY_KEYS = ["account", "id", "page", "pageId", "postId", "campaignId", "adsetId"];
 const unsafe = (v: unknown) => typeof v === "string" && v !== "" && (v === "." || v === ".." || /[\/?#&\s\\%]/.test(v));
 const invalid = () => NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
 export const handler = (fn: (c: Ctx) => Promise<unknown>) => async (req: NextRequest) => {
   const token = req.cookies.get("meta_token")?.value;
   if (!token) return NextResponse.json({ error: "Not connected" }, { status: 401 });
-  if (ID_KEYS.some((k) => unsafe(req.nextUrl.searchParams.get(k)))) return invalid();
+  if (QUERY_KEYS.some((k) => unsafe(req.nextUrl.searchParams.get(k)))) return invalid();
   if (req.method !== "GET" && (req.headers.get("content-type") || "").includes("application/json")) {
     try {
       const b: any = await req.clone().json();
-      const vals = [...ID_KEYS.map((k) => b?.[k]), ...(Array.isArray(b?.ids) ? b.ids : [])];
+      const vals = [...BODY_KEYS.map((k) => b?.[k]), ...(Array.isArray(b?.ids) ? b.ids : [])];
       if (vals.some(unsafe)) return invalid();
     } catch {}
   }
