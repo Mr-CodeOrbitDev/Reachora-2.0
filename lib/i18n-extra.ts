@@ -103,6 +103,15 @@ const T: [string, string, string][] = [
   ["ob1t", "Boost with templates", "টেমপ্লেট দিয়ে বুস্ট"], ["ob1d", "Save your questions and answers once. When you boost, pick a template and change only the WhatsApp number.", "প্রশ্ন-উত্তর একবার সেভ করুন। বুস্টের সময় টেমপ্লেট বাছুন, শুধু WhatsApp নম্বর বদলান।"],
   ["ob2t", "Run your Pages", "পেজ চালান"], ["ob2d", "Post, edit, watch videos, read likes and comments, and reply, all in one place.", "পোস্ট, এডিট, ভিডিও দেখা, লাইক-কমেন্ট পড়া ও উত্তর, সব এক জায়গায়।"],
   ["ob3t", "Track and automate", "হিসাব রাখুন ও অটোমেশন"], ["ob3d", "See the best time to run ads, share reports with clients, and let auto rules pause costly ads.", "অ্যাড চালানোর সেরা সময় দেখুন, ক্লায়েন্টকে রিপোর্ট পাঠান, আর খরচবহুল অ্যাড অটো রুলে বন্ধ করান।"],
+  // pages screen polish
+  ["pg.search", "Search pages", "পেজ খুঁজুন"], ["pg.nomatch", "Nothing matches.", "কিছু মেলেনি।"], ["pg.all", "All", "সব"], ["pg.fphoto", "Photos", "ছবি"], ["pg.fvideo", "Videos", "ভিডিও"], ["pg.ftext", "Text", "লেখা"],
+  ["pg.engage", "Engagement", "ইনগেজমেন্ট"], ["pg.engagehint", "Engagement = reactions + comments + shares on the posts shown below.", "ইনগেজমেন্ট = নিচের পোস্টগুলোর রিঅ্যাকশন, কমেন্ট ও শেয়ার মিলিয়ে।"], ["pg.best", "Top post right now", "এখন সবচেয়ে সফল পোস্ট"],
+  // page home (Business Suite style)
+  ["pg.createpost", "Create post", "পোস্ট তৈরি করুন"], ["pg.advertise", "Advertise", "বিজ্ঞাপন"], ["pg.fbfollowers", "Facebook followers", "Facebook ফলোয়ার"],
+  ["pg.todo", "To-do list", "করণীয়"], ["pg.msgs", "Messages", "মেসেজ"], ["pg.unread", "unread", "অপঠিত"], ["pg.allread", "All read", "সব পড়া হয়েছে"],
+  ["pg.recent", "Recent posts", "সাম্প্রতিক পোস্ট"], ["pg.tipsched", "Save time by planning ahead with scheduled posts.", "শিডিউল পোস্ট দিয়ে আগে থেকে পরিকল্পনা করে সময় বাঁচান।"],
+  ["pg.seemore", "See more", "আরও দেখুন"], ["pg.seeless", "See less", "কম দেখুন"], ["pg.shares", "Shares", "শেয়ার"],
+  ["pg.details", "See details and comments", "বিস্তারিত ও কমেন্ট দেখুন"], ["pg.boostpost", "Boost post", "বুস্ট করুন"],
 ];
 export const X_EN: Record<string, string> = Object.fromEntries(T.map(([k, e]) => [k, e]));
 export const X_BN: Record<string, string> = Object.fromEntries(T.map(([k, , b]) => [k, b]));
