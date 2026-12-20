@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 // Basic login keeps the original permissions, so sign-in always works.
 // ?scope=full also asks for page management permissions (posts, comments, messages) and asks again if they were declined.
 // ?app=1&challenge=... is used by the Android app: sign-in runs in the phone's browser and the result is handed back to the app.
+// ?add=1 is "add another Facebook ID": same login, the person just has to be logged out of Facebook in the browser first.
 const BASIC = "ads_management,ads_read,business_management,pages_show_list,pages_read_engagement,pages_manage_ads";
 const FULL = `${BASIC},pages_manage_posts,pages_manage_engagement,pages_read_user_content,pages_messaging`;
 export async function GET(req: Request) {
@@ -25,9 +26,7 @@ export async function GET(req: Request) {
   url.searchParams.set("redirect_uri", process.env.META_REDIRECT_URI);
   url.searchParams.set("state", state);
   url.searchParams.set("scope", full ? FULL : BASIC);
-  // add=1: signing in with one more Facebook ID. Facebook is asked to show its login screen again.
-  if (sp.get("add") === "1") url.searchParams.set("auth_type", "reauthenticate");
-  else if (full) url.searchParams.set("auth_type", "rerequest");
+  if (full) url.searchParams.set("auth_type", "rerequest");
   const res = NextResponse.redirect(url.toString());
   const opts = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, maxAge: 600, path: "/" };
   res.cookies.set("meta_state", state, opts);
