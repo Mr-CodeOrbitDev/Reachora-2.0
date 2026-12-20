@@ -1,6 +1,7 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Hind_Siliguri } from "next/font/google";
+import AuthLinkListener from "@/components/AuthLinkListener";
 
 const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const bn = Hind_Siliguri({ subsets: ["bengali", "latin"], weight: ["400", "500", "600", "700"], variable: "--font-bn", display: "swap" });
@@ -15,5 +16,5 @@ const CSS = "@media(max-width:767px){main{padding-bottom:calc(9.5rem + env(safe-
 export const metadata: Metadata = { title: "Reachora | Facebook Ads Manager", description: "Create, manage and track your Facebook ads in one place.", icons: { icon: "/logo.png" } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#0b1440" };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (<html lang="en" suppressHydrationWarning className={`${sans.variable} ${bn.variable}`}><head><script dangerouslySetInnerHTML={{ __html: THEME_BOOT + KB_BOOT }} /><style dangerouslySetInnerHTML={{ __html: CSS }} /></head><body>{children}</body></html>);
+  return (<html lang="en" suppressHydrationWarning className={`${sans.variable} ${bn.variable}`}><head><script dangerouslySetInnerHTML={{ __html: THEME_BOOT + KB_BOOT }} /><style dangerouslySetInnerHTML={{ __html: CSS }} /></head><body><AuthLinkListener />{children}</body></html>);
 }
