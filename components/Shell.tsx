@@ -11,6 +11,7 @@ import NotifyWatcher from "@/components/NotifyWatcher";
 import { KEYS, useLocal } from "@/lib/store";
 import AppLock, { PinPad, hasPin, hashPin } from "@/components/AppLock";
 import { UndoProvider } from "@/components/Undo";
+import FbSwitcher, { useFbT } from "@/components/FbSwitcher";
 
 export type Acc = { id: string; name: string; currency: string; account_status?: number; amount_spent?: string; balance?: string };
 // client = "Client view": a read-only mode for showing results to someone else.
@@ -34,8 +35,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 function Inner({ children }: { children: React.ReactNode }) {
   const path = usePathname() || "";
   const { t, lang, setLang } = useI18n();
+  const fbt = useFbT();
   const [open, setOpen] = useState(false);
   const [pickAcc, setPickAcc] = useState(false);
+  const [pickFb, setPickFb] = useState(false);
   const [accounts, setAccounts] = useState<Acc[]>([]);
   const [account, setAccountState] = useState("");
   const [error, setError] = useState("");
@@ -128,6 +131,9 @@ function Inner({ children }: { children: React.ReactNode }) {
       <span className="text-[22px] font-bold tracking-tight text-white">Reach<span className="text-brand">ora</span></span>
     </Link>
   );
+  const FbBtn = () => (
+    <button onClick={() => { setOpen(false); setPickFb(true); }} className="m-4 mb-2 flex min-h-[46px] items-center justify-center gap-2 rounded-ctl bg-white/10 text-sm font-semibold text-white transition-colors hover:bg-white/15"><Icon n="audiences" size={18} />{fbt("fb.switch")}</button>
+  );
   const Logout = () => (
     <a href="/api/auth/logout" className="m-4 mt-0 flex min-h-[46px] items-center justify-center gap-2 rounded-ctl border border-white/15 text-sm font-semibold text-white/80 transition-colors hover:bg-white/5"><Icon n="logout" size={18} />{t("nav.logout")}</a>
   );
@@ -136,7 +142,7 @@ function Inner({ children }: { children: React.ReactNode }) {
     <Ctx.Provider value={{ accounts, account, currency, pick, client, setClient }}>
       <div className="min-h-screen md:pl-72">
         {/* Desktop sidebar */}
-        <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col bg-navy md:flex"><Brand /><NavList /><Logout /></aside>
+        <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col bg-navy md:flex"><Brand /><NavList /><FbBtn /><Logout /></aside>
 
         {/* Mobile drawer */}
         {open && (
@@ -144,7 +150,7 @@ function Inner({ children }: { children: React.ReactNode }) {
             <div className="absolute inset-0 animate-fade bg-navy/60" onClick={() => setOpen(false)} />
             <aside className="relative flex h-full w-[82%] max-w-[320px] animate-drawer flex-col bg-navy pt-[env(safe-area-inset-top)]">
               <button onClick={() => setOpen(false)} aria-label={t("close")} className="absolute right-3 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white"><Icon n="x" size={18} /></button>
-              <Brand /><NavList onNav={() => setOpen(false)} /><Logout />
+              <Brand /><NavList onNav={() => setOpen(false)} /><FbBtn /><Logout />
             </aside>
           </div>
         )}
@@ -211,6 +217,10 @@ function Inner({ children }: { children: React.ReactNode }) {
             ))}
           </ul>
           {allowed("/accounts") && <div className="px-2 pb-2"><Link href="/accounts" onClick={() => setPickAcc(false)} className="btn btn-ghost btn-sm w-full">{t("ac.all")}</Link></div>}
+        </Sheet>
+
+        <Sheet open={pickFb} onClose={() => setPickFb(false)} title={fbt("fb.title")}>
+          <FbSwitcher />
         </Sheet>
 
         <Sheet open={exitAsk} onClose={() => setExitAsk(false)} title={t("client.exit")}>

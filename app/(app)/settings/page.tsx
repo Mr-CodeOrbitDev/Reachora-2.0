@@ -1,4 +1,5 @@
 "use client";
+import FbSwitcher, { useFbT } from "@/components/FbSwitcher";
 import { useEffect, useState } from "react";
 import { useAccount } from "@/components/Shell";
 import { useApi } from "@/lib/api";
@@ -14,6 +15,7 @@ import Link from "next/link";
 export default function Settings() {
   const { accounts, account, pick, client, setClient } = useAccount();
   const { t, lang, setLang, rate, setRate } = useI18n();
+  const fbt = useFbT();
   const me = useApi("/api/meta/me");
   const pages = useApi("/api/meta/pages");
   const perms = useApi("/api/meta/permissions");
@@ -49,6 +51,11 @@ export default function Settings() {
             <a href="/api/auth/meta/login" className="btn btn-ghost btn-sm text-azure">{t("s.reconnect")}</a>
             <a href="/api/auth/logout" className="btn btn-danger btn-sm"><Icon n="logout" size={16} />{t("nav.logout")}</a>
           </div>
+        </section>
+
+        <section className="card space-y-3 p-5">
+          <h2 className="text-base font-bold">{fbt("fb.title")}</h2>
+          <FbSwitcher />
         </section>
 
         <section className="card space-y-3 p-5">
