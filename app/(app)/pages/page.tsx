@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { Empty, Icon, PageHead } from "@/components/ui";
 
 const compact = (n: number) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function PagesList() {
   const { t } = useI18n();
@@ -38,34 +39,42 @@ export default function PagesList() {
       {all.length > 0 && list.length === 0 && <Empty icon="search" text={t("pg.nomatch")} />}
 
       <div className="stagger grid gap-3.5 md:grid-cols-2">
-        {list.map((p) => (
-          <article key={p.id} className="card overflow-hidden">
-            <Link href={`/pages/${p.id}`} className="block transition-opacity active:opacity-90">
-              <div className="relative h-20 bg-gradient-to-br from-navy via-navy-700 to-azure">
-                {p.cover?.source && <img src={p.cover.source} alt="" referrerPolicy="no-referrer" loading="lazy" className="h-full w-full object-cover" />}
-                <span className="absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" />
-              </div>
-              <div className="flex items-end gap-3 px-4 pb-3">
-                {p.picture?.data?.url
-                  ? <img src={p.picture.data.url} alt="" referrerPolicy="no-referrer" className="-mt-8 h-16 w-16 shrink-0 rounded-full object-cover ring-4 ring-[rgb(var(--card))]" />
-                  : <span className="-mt-8 grid h-16 w-16 shrink-0 place-items-center rounded-full bg-navy text-xl font-bold text-brand ring-4 ring-[rgb(var(--card))]">{String(p.name || "?").charAt(0).toUpperCase()}</span>}
-                <div className="min-w-0 flex-1 pb-0.5">
-                  <p className="truncate text-[16px] font-bold leading-tight">{p.name}</p>
-                  <p className="truncate text-xs text-ink-soft">{p.category || ""}</p>
+        {list.map((p) => {
+          const likes = Number(p.fan_count || 0);
+          const followers = Number(p.followers_count || 0);
+          // Facebook often reports the same number for both. Show one box instead of two identical ones.
+          const same = likes === followers;
+          const hasCover = !!p.cover?.source;
+          return (
+            <article key={p.id} className="card overflow-hidden">
+              <Link href={`/pages/${p.id}`} className="block transition-opacity active:opacity-90">
+                <div className={`relative bg-gradient-to-br from-navy via-navy-700 to-azure ${hasCover ? "h-20" : "h-14"}`}>
+                  {hasCover && <img src={p.cover.source} alt="" referrerPolicy="no-referrer" loading="lazy" className="h-full w-full object-cover" />}
+                  <span className="absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" />
                 </div>
-                <Icon n="chevron-right" size={18} className="mb-1 shrink-0 text-ink-mute" />
+                {/* z-10 keeps the avatar and the name above the cover image */}
+                <div className="relative z-10 -mt-8 flex items-end gap-3 px-4 pb-3">
+                  {p.picture?.data?.url
+                    ? <img src={p.picture.data.url} alt="" referrerPolicy="no-referrer" className="h-16 w-16 shrink-0 rounded-full object-cover ring-4 ring-[rgb(var(--card))]" />
+                    : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-navy text-xl font-bold text-brand ring-4 ring-[rgb(var(--card))]">{String(p.name || "?").charAt(0).toUpperCase()}</span>}
+                  <div className="min-w-0 flex-1 pb-1">
+                    <p className="truncate text-[16px] font-bold leading-tight">{p.name}</p>
+                    <p className="truncate text-xs text-ink-soft">{p.category || ""}</p>
+                  </div>
+                  <Icon n="chevron-right" size={18} className="mb-2 shrink-0 text-ink-mute" />
+                </div>
+                <div className="mx-4 mb-3.5 grid grid-cols-2 gap-2">
+                  {!same && <div className="rounded-xl bg-canvas px-3 py-2"><p className="text-[11px] text-ink-mute">{cap(t("pg.likes"))}</p><p className="font-bold tabular-nums">{compact(likes)}</p></div>}
+                  <div className={`rounded-xl bg-canvas px-3 py-2 ${same ? "col-span-2" : ""}`}><p className="text-[11px] text-ink-mute">{cap(t("pg.followers"))}</p><p className="font-bold tabular-nums">{compact(followers)}</p></div>
+                </div>
+              </Link>
+              <div className="grid grid-cols-2 gap-2 border-t border-line bg-canvas/50 p-2.5">
+                <Link href={`/pages/${p.id}/new`} className="btn btn-sm btn-primary"><Icon n="plus" size={16} />{t("pg.newpost")}</Link>
+                <Link href={`/pages/${p.id}/inbox`} className="btn btn-sm btn-ghost"><Icon n="message" size={16} />{t("pg.inbox")}</Link>
               </div>
-              <div className="mx-4 mb-3.5 grid grid-cols-2 gap-2">
-                <div className="rounded-xl bg-canvas px-3 py-2"><p className="text-[11px] text-ink-mute">{t("pg.likes")}</p><p className="font-bold tabular-nums">{compact(Number(p.fan_count || 0))}</p></div>
-                <div className="rounded-xl bg-canvas px-3 py-2"><p className="text-[11px] text-ink-mute">{t("pg.followers")}</p><p className="font-bold tabular-nums">{compact(Number(p.followers_count || 0))}</p></div>
-              </div>
-            </Link>
-            <div className="grid grid-cols-2 gap-2 border-t border-line bg-canvas/50 p-2.5">
-              <Link href={`/pages/${p.id}/new`} className="btn btn-sm btn-primary"><Icon n="plus" size={16} />{t("pg.newpost")}</Link>
-              <Link href={`/pages/${p.id}/inbox`} className="btn btn-sm btn-ghost"><Icon n="message" size={16} />{t("pg.inbox")}</Link>
-            </div>
-          </article>
-        ))}
+            </article>
+          );
+        })}
       </div>
     </>
   );
