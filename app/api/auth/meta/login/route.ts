@@ -25,7 +25,9 @@ export async function GET(req: Request) {
   url.searchParams.set("redirect_uri", process.env.META_REDIRECT_URI);
   url.searchParams.set("state", state);
   url.searchParams.set("scope", full ? FULL : BASIC);
-  if (full) url.searchParams.set("auth_type", "rerequest");
+  // add=1: signing in with one more Facebook ID. Facebook is asked to show its login screen again.
+  if (sp.get("add") === "1") url.searchParams.set("auth_type", "reauthenticate");
+  else if (full) url.searchParams.set("auth_type", "rerequest");
   const res = NextResponse.redirect(url.toString());
   const opts = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, maxAge: 600, path: "/" };
   res.cookies.set("meta_state", state, opts);

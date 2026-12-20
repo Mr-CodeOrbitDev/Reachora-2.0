@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GRAPH } from "@/lib/meta";
-import { SESSION_SECONDS, setSession } from "@/lib/session";
+import { SESSION_SECONDS, addAccount } from "@/lib/session";
 import { sealHandoff } from "@/lib/handoff";
 export const dynamic = "force-dynamic";
 
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
   if (/^[a-f0-9]{64}$/.test(challenge)) return returnToApp(sealHandoff({ t: token, c: challenge, ttl, e: Date.now() + 120000 }));
 
   const res = NextResponse.redirect(new URL("/dashboard", req.url));
-  setSession(res, token, ttl);
+  await addAccount(req, res, token, ttl);
   res.cookies.delete("meta_state");
   res.cookies.delete("meta_app_c");
   return res;
