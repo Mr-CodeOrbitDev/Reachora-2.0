@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { Empty, Icon } from "@/components/ui";
 
 const compact = (n: number) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const TIP_KEY = "reachora_tip_sched";
 
 function Avatar({ url, name, size }: { url?: string; name?: string; size: number }) {
@@ -56,8 +57,15 @@ export default function PageHome() {
   }, [load]);
 
   const pg = info.data;
-  const unread = useMemo(() => ((convs.data?.data || []) as any[]).reduce((a, c) => a + (c.unread || 0), 0), [convs.data]);
+  const convList = (convs.data?.data || []) as any[];
+  const unread = useMemo(() => convList.reduce((a, c) => a + (c.unread || 0), 0), [convList]);
+  // Only the latest conversations are counted, so a full batch means the real number may be higher.
+  const unreadMore = convList.length >= 25;
   const schedCount = (sched.data?.data || []).length;
+  // Only the best-performing post gets the highlighted Boost button; the rest stay quiet.
+  const topReact = useMemo(() => Math.max(0, ...posts.map((p) => p.reactions || 0)), [posts]);
+  const followers = Number(pg?.followers_count || 0);
+  const likes = Number(pg?.fan_count || 0);
 
   const when = (p: PagePost) => {
     const d = p.scheduled ? new Date(p.scheduled * 1000) : new Date(p.created);
@@ -71,8 +79,8 @@ export default function PageHome() {
     return d.toLocaleDateString(loc, { dateStyle: "medium" });
   };
 
+  // "New post" is the big Create post button above, so it is not repeated here.
   const actions: [string, string, string, boolean][] = [
-    ["plus", t("pg.newpost"), `/pages/${pageId}/new`, false],
     ["boost", t("pg.advertise"), `/boost?page=${pageId}`, false],
     ["message", t("pg.inbox"), `/pages/${pageId}/inbox`, false],
     ["external", t("pg.onfb"), pg?.link || "", true],
@@ -85,26 +93,24 @@ export default function PageHome() {
 
       {/* Header: cover, avatar, name, followers, create post */}
       <section className="card overflow-hidden">
-        <div className="relative h-32 bg-gradient-to-br from-navy via-navy-700 to-azure md:h-48">
+        <div className={cx("relative bg-gradient-to-br from-navy via-navy-700 to-azure md:h-48", pg?.cover?.source ? "h-32" : "h-20")}>
           {pg?.cover?.source && <img src={pg.cover.source} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />}
         </div>
         <div className="px-4 pb-4">
-          <div className="flex items-end justify-between gap-3">
-            <div className="-mt-11 rounded-full ring-4 ring-[rgb(var(--card))]"><Avatar url={pg?.picture?.data?.url} name={pg?.name} size={84} /></div>
-            {pg?.link && <a href={pg.link} target="_blank" rel="noreferrer" className="btn btn-sm btn-ghost mb-1"><Icon n="edit" size={16} />{t("pg.edit")}</a>}
-          </div>
+          {/* relative + z-10 so the cover image can never paint over the profile photo */}
+          <div className="relative z-10 -mt-11 w-fit rounded-full ring-4 ring-[rgb(var(--card))]"><Avatar url={pg?.picture?.data?.url} name={pg?.name} size={84} /></div>
           <h1 className="mt-2.5 text-[22px] font-bold leading-tight">{pg?.name || (info.loading ? "…" : t("pg.title"))}</h1>
           {pg?.category && <p className="text-[13px] text-ink-soft">{pg.category}</p>}
           <div className="mt-3 flex gap-6">
-            <div><p className="text-xl font-bold tabular-nums leading-tight">{compact(Number(pg?.followers_count || 0))}</p><p className="text-xs text-ink-soft">{t("pg.fbfollowers")}</p></div>
-            <div><p className="text-xl font-bold tabular-nums leading-tight">{compact(Number(pg?.fan_count || 0))}</p><p className="text-xs text-ink-soft">{t("pg.likes")}</p></div>
+            <div><p className="text-xl font-bold tabular-nums leading-tight">{compact(followers)}</p><p className="text-xs text-ink-soft">{t("pg.fbfollowers")}</p></div>
+            {likes !== followers && <div><p className="text-xl font-bold tabular-nums leading-tight">{compact(likes)}</p><p className="text-xs text-ink-soft">{cap(t("pg.likes"))}</p></div>}
           </div>
           <Link href={`/pages/${pageId}/new`} className="btn btn-primary mt-4 w-full"><Icon n="edit" size={18} />{t("pg.createpost")}</Link>
         </div>
       </section>
 
       {/* Quick actions */}
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         {actions.map(([icon, label, href, ext]) => {
           const inner = <><span className="grid h-11 w-11 place-items-center rounded-full bg-azure/10 text-azure"><Icon n={icon} size={21} /></span><span className="w-full truncate text-center text-xs font-semibold">{label}</span></>;
           const cls = "flex flex-col items-center gap-1.5 rounded-xl py-2 transition-colors hover:bg-canvas active:scale-[.97]";
@@ -120,7 +126,7 @@ export default function PageHome() {
           <Link href={`/pages/${pageId}/inbox`} className="flex min-h-[56px] items-center gap-3 px-4 py-3 transition-colors hover:bg-canvas/60">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-canvas"><Icon n="message" size={20} /></span>
             <span className="flex-1 text-[15px] font-semibold">{t("pg.msgs")}</span>
-            {convs.loading && !convs.data ? <span className="skel h-4 w-16" /> : <span className="flex items-center gap-2 text-[13px] text-ink-soft">{unread > 0 ? `${unread} ${t("pg.unread")}` : t("pg.allread")}{unread > 0 && <span className="h-2 w-2 rounded-full bg-bad" />}</span>}
+            {convs.loading && !convs.data ? <span className="skel h-4 w-16" /> : <span className="flex items-center gap-2 text-[13px] text-ink-soft">{unread > 0 ? `${unread}${unreadMore ? "+" : ""} ${t("pg.unread")}` : t("pg.allread")}{unread > 0 && <span className="h-2 w-2 rounded-full bg-bad" />}</span>}
           </Link>
           <button onClick={() => setTab("scheduled")} className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-canvas/60">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-canvas"><Icon n="calendar" size={20} /></span>
@@ -157,7 +163,7 @@ export default function PageHome() {
         {!loading && !err && posts.length === 0 && <Empty icon="creatives" text={tab === "posts" ? t("pg.noposts") : t("pg.noscheduled")} />}
 
         <div className="stagger grid items-start gap-3.5 md:grid-cols-2">
-          {posts.map((p) => <PostCard key={p.id} p={p} pageId={pageId} pg={pg} tab={tab} when={when(p)} />)}
+          {posts.map((p) => <PostCard key={p.id} p={p} pageId={pageId} pg={pg} tab={tab} when={when(p)} hot={tab === "posts" && topReact > 0 && p.reactions === topReact} />)}
         </div>
         {after && <button className="btn btn-ghost w-full" disabled={loading} onClick={() => load(true, after)}>{loading ? t("loading") : t("pg.more")}</button>}
       </section>
@@ -165,11 +171,12 @@ export default function PageHome() {
   );
 }
 
-function PostCard({ p, pageId, pg, tab, when }: { p: PagePost; pageId: string; pg: any; tab: "posts" | "scheduled"; when: string }) {
+function PostCard({ p, pageId, pg, tab, when, hot }: { p: PagePost; pageId: string; pg: any; tab: "posts" | "scheduled"; when: string; hot: boolean }) {
   const { t } = useI18n();
   const [full, setFull] = useState(false);
   const href = `/pages/${pageId}/post/${encodeURIComponent(p.id)}`;
   const long = (p.message || "").length > 140;
+  const hasText = !!(p.message || "").trim();
   return (
     <article className="card overflow-hidden">
       <div className="flex items-center gap-2.5 px-3.5 pt-3.5">
@@ -181,10 +188,14 @@ function PostCard({ p, pageId, pg, tab, when }: { p: PagePost; pageId: string; p
         {p.permalink && <a href={p.permalink} target="_blank" rel="noreferrer" aria-label={t("pg.onfb")} className="grid h-9 w-9 place-items-center rounded-full text-ink-soft"><Icon n="external" size={17} /></a>}
       </div>
 
-      <div className="px-3.5 pb-2.5 pt-2.5">
-        <p className={cx("whitespace-pre-line break-words text-[14px] leading-snug", !full && "line-clamp-4")}>{p.message || t("pg.nomsg")}</p>
-        {long && <button onClick={() => setFull(!full)} className="mt-0.5 text-[13px] font-semibold text-ink-soft">{full ? t("pg.seeless") : t("pg.seemore")}</button>}
-      </div>
+      {/* A post with only a photo or video has no text: show nothing instead of a "(photo or video)" placeholder. */}
+      {(hasText || !p.picture) && (
+        <div className="px-3.5 pb-2.5 pt-2.5">
+          <p className={cx("whitespace-pre-line break-words text-[14px] leading-snug", !hasText && "italic text-ink-mute", !full && "line-clamp-4")}>{hasText ? p.message : t("pg.nomsg")}</p>
+          {long && <button onClick={() => setFull(!full)} className="mt-0.5 text-[13px] font-semibold text-ink-soft">{full ? t("pg.seeless") : t("pg.seemore")}</button>}
+        </div>
+      )}
+      {!hasText && p.picture && <div className="h-2.5" />}
 
       {p.picture && (
         <Link href={href} className="relative block w-full bg-canvas">
@@ -201,7 +212,7 @@ function PostCard({ p, pageId, pg, tab, when }: { p: PagePost; pageId: string; p
 
       <div className="flex items-center justify-between gap-3 border-t border-line px-3.5 py-3">
         <Link href={href} className="text-[13px] font-bold text-azure">{t("pg.details")}</Link>
-        {tab === "posts" && <Link href={`/boost?page=${pageId}&post=${encodeURIComponent(p.id)}`} className="btn btn-sm btn-primary"><Icon n="boost" size={16} />{t("pg.boostpost")}</Link>}
+        {tab === "posts" && <Link href={`/boost?page=${pageId}&post=${encodeURIComponent(p.id)}`} className={cx("btn btn-sm", hot ? "btn-primary" : "btn-ghost")}><Icon n="boost" size={16} />{t("pg.boostpost")}</Link>}
       </div>
     </article>
   );
