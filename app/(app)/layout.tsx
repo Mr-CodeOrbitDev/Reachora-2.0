@@ -1,2 +1,3 @@
 import Shell from "@/components/Shell";
-export default function AppLayout({ children }: { children: React.ReactNode }) { return <Shell>{children}</Shell>; }
+import BackHandler from "@/components/BackHandler";
+export default function AppLayout({ children }: { children: React.ReactNode }) { return <Shell><BackHandler />{children}</Shell>; }
