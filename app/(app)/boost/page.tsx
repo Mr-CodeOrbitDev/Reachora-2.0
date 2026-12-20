@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "@/components/Shell";
 import { api, cx, useApi } from "@/lib/api";
 import { PLACEMENTS, type Goal } from "@/lib/boostSpec";
@@ -45,6 +45,7 @@ function SearchBox({ kind, placeholder, onPick }: { kind: "location" | "interest
   const [res, setRes] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (q.trim().length < 2) { setRes([]); return; }
     const id = setTimeout(async () => {
@@ -54,16 +55,18 @@ function SearchBox({ kind, placeholder, onPick }: { kind: "location" | "interest
     }, 350);
     return () => clearTimeout(id);
   }, [q, kind]);
+  // When the keyboard opens, bring the search box (and its results) to the top of the screen so nothing hides them.
+  const focusUp = () => setTimeout(() => box.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 350);
   return (
-    <div className="space-y-2">
+    <div ref={box} className="scroll-mt-36 space-y-2">
       <div className="relative">
         <Icon n="search" size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-mute" />
-        <input className="field !pl-10" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} />
+        <input className="field !pl-10" value={q} onChange={(e) => setQ(e.target.value)} onFocus={focusUp} placeholder={placeholder} />
         {busy && <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-ink-mute">...</span>}
       </div>
       {err && <p className="alert-bad">{err}</p>}
       {res.length > 0 && (
-        <ul className="max-h-60 divide-y divide-line overflow-y-auto rounded-ctl border border-line bg-white">
+        <ul className="max-h-[40vh] divide-y divide-line overflow-y-auto rounded-ctl border border-line bg-white">
           {res.map((r, i) => (
             <li key={`${r.key || r.id}-${i}`}>
               <button type="button" onClick={() => { onPick(r); setQ(""); setRes([]); }} className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors hover:bg-canvas">
@@ -171,9 +174,11 @@ export default function Boost() {
   const regionName = useMemo(() => { try { return new Intl.DisplayNames([lang === "bn" ? "bn" : "en"], { type: "region" }); } catch { return null; } }, [lang]);
   const cname = (c: string) => { try { return regionName?.of(c) || c; } catch { return c; } };
   const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+  // Countries added through search (not in the quick list) need their own chips, otherwise the "+" looks like it did nothing.
+  const extraCountries = f.countries.filter((c) => !QUICK_COUNTRIES.includes(c));
 
   const addPlace = (r: any) => {
-    if (r.type === "country") up({ countries: f.countries.includes(r.country_code || r.key) ? f.countries : [...f.countries, r.country_code || r.key] });
+    if (r.type === "country") { const code = String(r.country_code || r.key); up({ countries: f.countries.includes(code) ? f.countries : [...f.countries, code] }); }
     else if (r.type === "region") up({ regions: f.regions.some((x) => x.key === String(r.key)) ? f.regions : [...f.regions, { key: String(r.key), name: r.name }] });
     else up({ cities: f.cities.some((x) => x.key === String(r.key)) ? f.cities : [...f.cities, { key: String(r.key), name: r.name, radius: 17 }] });
   };
@@ -342,8 +347,9 @@ export default function Boost() {
               {QUICK_COUNTRIES.map((c) => <button key={c} type="button" onClick={() => up({ countries: toggle(f.countries, c) })} className={cx("min-h-[38px] rounded-full border px-3 text-[13px] font-semibold transition-colors", f.countries.includes(c) ? "border-azure bg-azure text-white" : "border-line bg-white text-ink-soft")}>{cname(c)}</button>)}
             </div>
             <SearchBox kind="location" placeholder={t("bt.searchplace")} onPick={addPlace} />
-            {(f.regions.length > 0 || f.cities.length > 0) && (
+            {(extraCountries.length > 0 || f.regions.length > 0 || f.cities.length > 0) && (
               <div className="flex flex-wrap gap-2">
+                {extraCountries.map((c) => <Chip key={c} label={cname(c)} onRemove={() => up({ countries: f.countries.filter((x) => x !== c) })} />)}
                 {f.regions.map((r) => <Chip key={r.key} label={r.name} onRemove={() => up({ regions: f.regions.filter((x) => x.key !== r.key) })} />)}
                 {f.cities.map((c) => <Chip key={c.key} label={c.name} onRemove={() => up({ cities: f.cities.filter((x) => x.key !== c.key) })} extra={
                   <select aria-label={t("bt.radius")} className="rounded bg-transparent text-xs font-bold" value={c.radius} onChange={(e) => up({ cities: f.cities.map((x) => (x.key === c.key ? { ...x, radius: Number(e.target.value) } : x)) })}>
@@ -441,7 +447,8 @@ export default function Boost() {
         </div>
       )}
 
-      <div className="sticky bottom-[76px] z-20 -mx-1 flex gap-3 rounded-2xl bg-canvas/90 p-1 backdrop-blur md:static md:bg-transparent md:p-0 md:backdrop-blur-0">
+      {/* kb-hide: this bar steps aside while the keyboard is open so it cannot cover what is being typed */}
+      <div className="kb-hide sticky bottom-[76px] z-20 -mx-1 flex gap-3 rounded-2xl bg-canvas/90 p-1 backdrop-blur md:static md:bg-transparent md:p-0 md:backdrop-blur-0">
         {step > 0 && <button className="btn btn-ghost flex-1" onClick={() => setStep(step - 1)}>{t("b.prev")}</button>}
         {step < 4
           ? <button className="btn btn-primary flex-[2]" disabled={!okStep} onClick={() => setStep(step + 1)}>{t("b.next")}<Icon n="chevron-right" size={18} /></button>
