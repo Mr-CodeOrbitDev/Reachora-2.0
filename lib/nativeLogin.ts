@@ -27,6 +27,15 @@ export async function startLogin(query = "") {
   window.location.href = `/api/auth/meta/login?web=1${query ? `&${query}` : ""}`;
 }
 
+// Same as startLogin, but only returns the login link instead of opening it. The person can open it in a private (Incognito)
+// browser tab, which has no saved Facebook login, to sign in with a different Facebook ID. The app finishes the sign-in when it is opened again.
+export async function loginLink(query = ""): Promise<string> {
+  const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
+  localStorage.setItem("reachora_pkce", verifier);
+  const challenge = await sha256Hex(verifier);
+  return `${window.location.origin}/api/auth/meta/login?app=1&challenge=${challenge}${query ? `&${query}` : ""}`;
+}
+
 // Called when the browser sends the person back to the app (reachora://auth?blob=...).
 export function finishLogin(url: string): boolean {
   try {
