@@ -85,6 +85,19 @@ jobs:
           m=android/app/src/main/AndroidManifest.xml
           grep -q POST_NOTIFICATIONS "$m" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>#' "$m"
 
+      - name: Open the app from the browser after Facebook login
+        working-directory: capacitor
+        run: |
+          python3 - <<'PY'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          if 'android:scheme="reachora"' not in s:
+              f = '<intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="reachora" android:host="auth" /></intent-filter>'
+              s = s.replace("</activity>", f + "</activity>", 1)
+              open(p, "w").write(s)
+          PY
+          grep -c 'android:scheme="reachora"' android/app/src/main/AndroidManifest.xml
+
       - name: Sync
         working-directory: capacitor
         run: npx cap sync android
